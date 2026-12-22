@@ -1,0 +1,5 @@
+# Text files keep Linux line endings, which the server needs. Patches must keep their exact bytes.
+* text=auto eol=lf
+*.patch -text
+*.gz binary
+*.cmd text eol=crlf

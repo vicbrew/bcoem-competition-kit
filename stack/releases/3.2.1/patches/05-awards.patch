@@ -1,0 +1,33 @@
+diff --git a/awards.php b/awards.php
+index bc7ea108cfb1925d46373cf6bdc3f8d61e4dc645..2a1ee30f334bd1478b2673f67510727e1deb0a7a 100644
+--- a/awards.php
++++ b/awards.php
+@@ -1352,11 +1352,11 @@ if (($display_to_admin) || ($display_to_public)) {
+ 		<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+ 		<title><?php echo $_SESSION['contestName']. " - " . $label_awards; ?></title>
+ 		<!-- Load reveal.js styles / https://revealjs.com -->
+-		<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.1.0/reset.min.css">
+-		<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.1.0/reveal.min.css">
+-		<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.1.0/theme/<?php echo $reveal_theme[$view]; ?>" id="theme">
+-		<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.1.0/theme/fonts/league-gothic/league-gothic.min.css">
+-		<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.1.0/theme/fonts/source-sans-pro/source-sans-pro.min.css">
++		<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.6.1/reset.min.css">
++		<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.6.1/reveal.min.css">
++		<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.6.1/theme/<?php echo $reveal_theme[$view]; ?>" id="theme">
++		<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.6.1/theme/fonts/league-gothic/league-gothic.min.css">
++		<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.6.1/theme/fonts/source-sans-pro/source-sans-pro.min.css">
+ 		<!-- Load Font Awesome / https://fortawesome.github.io/Font-Awesome -->
+     	<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" />
+     	<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/v4-shims.min.css" />
+@@ -1536,9 +1536,8 @@ if (($display_to_admin) || ($display_to_public)) {
+ 			<div class="footer" style="text-align:left; padding-left: 20px; font-size: .35em;"><?php echo $_SESSION['contestName']." - ".$label_awards." - ".$current_date_display; ?></div>
+ 		</div>
+ 		<!-- Load reveal.js and associated plug-ins / https://revealjs.com -->
+-		<script src="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.1.0/reveal.min.js"></script>
+-		<script src="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.1.0/plugin/notes/notes.min.js"></script>
+-		<script src="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.1.0/plugin/notes/plugin.min.js"></script>
++		<script src="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.6.1/reveal.min.js" integrity="sha384-UJjhH4d63bydH3R9i3I4a92VHJj/o5UpoMcwkkKkZiZOF6zGcV5OByD8x/AT2qbQ" crossorigin="anonymous"></script>
++		<script src="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.6.1/plugin/notes/notes.min.js" integrity="sha384-gK06kFcWGKJq/SY4554l5VcdwQYxbZxxqATJOGbG1CrY0yadtx+460pAe7BmWLyC" crossorigin="anonymous"></script>
+ 		<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js" integrity="sha384-1H217gwSVyLSIfaLxHbE7dRb3v4mYCKbpQvzx0cegeju1MVsGrX5xXxAvs/HgeFs" crossorigin="anonymous"></script>
+ 		<script src="https://cdnjs.cloudflare.com/ajax/libs/lightslider/1.1.6/js/lightslider.min.js"></script>
+ 		<script src="https://cdnjs.cloudflare.com/ajax/libs/fancybox/3.5.7/jquery.fancybox.min.js"></script>

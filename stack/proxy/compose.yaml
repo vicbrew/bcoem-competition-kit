@@ -1,0 +1,31 @@
+# Caddy: the only service that faces the internet. server.py writes its Caddyfile.
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    mem_limit: 256m
+    ports:
+      - "${PROXY_HTTP}:80"
+      - "${PROXY_HTTPS}:443"
+      - "${PROXY_HTTPS}:443/udp"
+    volumes:
+      - ${PROXY_CONFIG}:/etc/caddy:ro
+      - certificates:/data
+      - config:/config
+    networks: [public]
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: "5"}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+
+networks:
+  public:
+    name: ${PROXY_NETWORK}
+    external: true
+volumes:
+  certificates:
+  config:

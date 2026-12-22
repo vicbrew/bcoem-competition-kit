@@ -1,0 +1,25 @@
+# Memory limits are sized for a 1 GB server. On a bigger one, raise them here and MaxRequestWorkers in app.conf.
+# Added to compose.yaml only for a competition with a public address (manager.py go-live).
+x-public: &public
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: {max-size: 10m, max-file: "5"}
+
+services:
+  db:
+    <<: *public
+    mem_limit: 384m
+  web:
+    <<: *public
+    mem_limit: 448m
+    networks:
+      default:
+      database_net:
+      public:
+        aliases: ["${COMP_ID}"]
+
+networks:
+  public:
+    name: ${COMP_PUBLIC_NETWORK:-bcoem-public}
+    external: true

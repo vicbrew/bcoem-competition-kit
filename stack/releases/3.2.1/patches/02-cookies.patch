@@ -1,0 +1,13 @@
+diff --git a/index.php b/index.php
+index 6965e89d4d406b3289be48f74d2fc2b48a90a083..def5f339742f500580a8eaef29834bfb603497d3 100644
+--- a/index.php
++++ b/index.php
+@@ -164,7 +164,7 @@ if ($section == "admin") include (INCLUDES.'load_cdn_libraries_admin.inc.php');
+ else include (INCLUDES.'load_cdn_libraries_public.inc.php');
+ ?>
+ 
+-    <script src="https://cdn.jsdelivr.net/npm/js-cookie@3.0.5/dist/js.cookie.min.js"></script>
++    <script src="https://cdn.jsdelivr.net/npm/js-cookie@3.0.8/dist/js.cookie.min.js" integrity="sha384-OrTQ4SX93DM+F6I/lxcQk0NBoyL04SrMnx36hM8B3NaVDZfETz+2fxG1+mjBXmuU" crossorigin="anonymous"></script>
+ 
+     <!-- Load BCOE&M Custom CSS - Contains Bootstrap overrides and custom classes common to all BCOE&M themes -->
+     <link rel="stylesheet" type="text/css" href="<?php echo $css_common_url; ?>" />

@@ -1,0 +1,115 @@
+diff --git a/admin/competition_info.admin.php b/admin/competition_info.admin.php
+index c3986d40f0465357ee8f9806558596dfc0c97fb7..2173f0a9b2c55d33e73a466fe76700fb73fee5b1 100644
+--- a/admin/competition_info.admin.php
++++ b/admin/competition_info.admin.php
+@@ -97,61 +97,61 @@ include (CLASSES.'markdownify/Parser.php');
+ ?>
+ <script>
+ $(document).ready(function($){
++    function previewMarkdown(content, callback) {
++        if (!window.marked || !window.DOMPurify || !DOMPurify.isSupported) {
++            callback('');
++            return;
++        }
++        var html = marked.parse(content, { async: false });
++        callback(DOMPurify.sanitize(html, {
++            USE_PROFILES: { html: true },
++            FORBID_TAGS: ['style', 'form', 'input', 'button', 'textarea', 'select'],
++            FORBID_ATTR: ['style'],
++            ALLOW_DATA_ATTR: false
++        }));
++    }
++
+     $('#contestRules').markdownEditor({
+         fullscreen: false,
+         imageUpload: false,
+         preview: true,
+-        onPreview: function (content, callback) {
+-            callback(marked(content));
+-        }
++        onPreview: previewMarkdown
+     });
+     $('#competitionPackingShipping').markdownEditor({
+         fullscreen: false,
+         imageUpload: false,
+         preview: true,
+-        onPreview: function (content, callback) {
+-            callback(marked(content));
+-        }
++        onPreview: previewMarkdown
+     });
+     $('#contestBottles').markdownEditor({
+         fullscreen: false,
+         imageUpload: false,
+         preview: true,
+-        onPreview: function (content, callback) {
+-            callback(marked(content));
+-        }
++        onPreview: previewMarkdown
+     });
+     $('#contestVolunteers').markdownEditor({
+         fullscreen: false,
+         imageUpload: false,
+         preview: true,
+-        onPreview: function (content, callback) {
+-            callback(marked(content));
+-        }
++        onPreview: previewMarkdown
+     });
+     $('#contestAwards').markdownEditor({
+         fullscreen: false,
+         imageUpload: false,
+         preview: true,
+-        onPreview: function (content, callback) {
+-            callback(marked(content));
+-        }
++        onPreview: previewMarkdown
+     });
+     $('#contestBOSAward').markdownEditor({
+         fullscreen: false,
+         imageUpload: false,
+         preview: true,
+-        onPreview: function (content, callback) {
+-            callback(marked(content));
+-        }
++        onPreview: previewMarkdown
+     });
+     $('#contestCircuit').markdownEditor({
+         fullscreen: false,
+         imageUpload: false,
+         preview: true,
+-        onPreview: function(content, callback) {
+-            callback(marked(content));
+-        }
++        onPreview: previewMarkdown
+     });
+ });
+ </script>
+diff --git a/includes/load_cdn_libraries.inc.php b/includes/load_cdn_libraries.inc.php
+index 3fa338ea76147ea1fee0f2a2a0cec39579ddf3b6..bafa1f97043fc264aea15b116ccfadf1a85bf38d 100644
+--- a/includes/load_cdn_libraries.inc.php
++++ b/includes/load_cdn_libraries.inc.php
+@@ -37,7 +37,8 @@
+ <?php if (ENABLE_MARKDOWN) { ?>
+     <link rel="stylesheet" href="//cdnjs.cloudflare.com/ajax/libs/bootstrap-markdown-editor/2.0.2/css/bootstrap-markdown-editor.css">
+     <script src="//cdnjs.cloudflare.com/ajax/libs/ace/1.1.3/ace.js"></script>
+-    <script src="//cdnjs.cloudflare.com/ajax/libs/marked/0.3.2/marked.min.js"></script>
++    <script src="https://cdn.jsdelivr.net/npm/marked@18.4.2/lib/marked.umd.js" integrity="sha384-QvXNYvhpa+lukFijvdYPjJP+Qm5GmSdn1bMcP3nmWpGuIacZRn49EQA41RxKqYFT" crossorigin="anonymous"></script>
++    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.5.2/dist/purify.min.js" integrity="sha384-Zde7GXYEqivtf6MDEdlJYlSvFw8HvMuFNe97MxA/ZaALvsMNSB/+vUheqcIZyTlL" crossorigin="anonymous"></script>
+     <script src="//cdnjs.cloudflare.com/ajax/libs/bootstrap-markdown-editor/2.0.2/js/bootstrap-markdown-editor.js"></script>
+   <?php } else { ?>
+     <!-- 4.9.11 is the final 4.x release - EOL, no further patches ever coming.
+diff --git a/includes/load_cdn_libraries_admin.inc.php b/includes/load_cdn_libraries_admin.inc.php
+index 67f0a0dec92b6db66e0cd2272d3fe304b54417cf..02356a88ef9bc39f2823ad275e383ddb0d4dbdd5 100644
+--- a/includes/load_cdn_libraries_admin.inc.php
++++ b/includes/load_cdn_libraries_admin.inc.php
+@@ -38,7 +38,8 @@
+     <!-- Load Bootstrap Markdown Editor / https://github.com/inacho/bootstrap-markdown-editor -->
+     <link rel="stylesheet" type="text/css" href="//cdnjs.cloudflare.com/ajax/libs/bootstrap-markdown-editor/2.0.2/css/bootstrap-markdown-editor.css">
+     <script src="//cdnjs.cloudflare.com/ajax/libs/ace/1.1.3/ace.js"></script>
+-    <script src="//cdnjs.cloudflare.com/ajax/libs/marked/0.3.2/marked.min.js"></script>
++    <script src="https://cdn.jsdelivr.net/npm/marked@18.4.2/lib/marked.umd.js" integrity="sha384-QvXNYvhpa+lukFijvdYPjJP+Qm5GmSdn1bMcP3nmWpGuIacZRn49EQA41RxKqYFT" crossorigin="anonymous"></script>
++    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.5.2/dist/purify.min.js" integrity="sha384-Zde7GXYEqivtf6MDEdlJYlSvFw8HvMuFNe97MxA/ZaALvsMNSB/+vUheqcIZyTlL" crossorigin="anonymous"></script>
+     <script src="//cdnjs.cloudflare.com/ajax/libs/bootstrap-markdown-editor/2.0.2/js/bootstrap-markdown-editor.js"></script>
+   <?php } else { ?>
+     <!-- Load TinyMCE / https://www.tinymce.com/ -->

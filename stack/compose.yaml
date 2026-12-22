@@ -1,0 +1,95 @@
+services:
+  passwords:
+    image: ${COMP_IMAGE:?Use the competition manager}
+    pull_policy: never
+    network_mode: none
+    restart: "no"
+    entrypoint: ["php", "-r"]
+    command:
+      - |
+        if (!file_exists('/app/password') && file_put_contents('/app/password', bin2hex(random_bytes(32)), LOCK_EX) !== 64) exit(1);
+        if (filesize('/app/password') !== 64 || !chmod('/app/password', 0444)) exit(1);
+        if (!file_exists('/admin/password') && file_put_contents('/admin/password', bin2hex(random_bytes(32)), LOCK_EX) !== 64) exit(1);
+        if (filesize('/admin/password') !== 64 || !chmod('/admin/password', 0444)) exit(1);
+    volumes:
+      - app_key:/app
+      - admin_key:/admin
+
+  db:
+    image: mariadb:11.8
+    stop_grace_period: 60s
+    depends_on:
+      passwords:
+        condition: service_completed_successfully
+    environment:
+      MARIADB_DATABASE: bcoem
+      MARIADB_USER: bcoem
+      MARIADB_PASSWORD_FILE: /run/competition/app/password
+      MARIADB_ROOT_PASSWORD_FILE: /run/competition/admin/password
+      MARIADB_ROOT_HOST: localhost
+      MARIADB_AUTO_UPGRADE: "1"
+    volumes:
+      - database:/var/lib/mysql
+      - app_key:/run/competition/app:ro
+      - admin_key:/run/competition/admin:ro
+    networks: [database_net]
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+      start_period: 30s
+
+  web:
+    image: ${COMP_IMAGE:?Use the competition manager}
+    pull_policy: never
+    stop_grace_period: 60s
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${COMP_PORT:?Use the competition manager}:80"
+    environment:
+      BCOEM_BASE_URL: ${COMP_BASE_URL:?Use the competition manager}
+      BCOEM_DB_HOST: db
+      BCOEM_HOST: ${COMP_HOST:?Use the competition manager}
+      BCOEM_INSTALLATION: ${COMP_ID:?Use the competition manager}
+      BCOEM_PREFIX: ${COMP_PREFIX:-}
+      BCOEM_SESSION_MINUTES: ${COMP_SESSION_MINUTES:-30}
+    volumes:
+      - app_key:/run/competition/app:ro
+      - documents:/var/www/html/user_docs
+      - images:/var/www/html/user_images
+      # Custom modules are PHP code, so the website can run them but not change them.
+      - modules:/var/www/html/mods:ro
+    networks: [default, database_net]
+    healthcheck:
+      test: ["CMD", "php", "/usr/local/bin/health.php"]
+      interval: 10s
+      timeout: 6s
+      retries: 12
+      start_period: 20s
+
+  # Runs only when the manager copies files in or out.
+  files:
+    image: ${COMP_IMAGE:?Use the competition manager}
+    pull_policy: never
+    profiles: [tools]
+    network_mode: none
+    entrypoint: ["sh", "-ec"]
+    working_dir: /var/www/html
+    volumes:
+      - documents:/var/www/html/user_docs
+      - images:/var/www/html/user_images
+      - modules:/var/www/html/mods
+
+networks:
+  database_net:
+    internal: true
+volumes:
+  app_key:
+  admin_key:
+  database:
+  documents:
+  images:
+  modules:

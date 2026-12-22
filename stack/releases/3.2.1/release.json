@@ -1,0 +1,6 @@
+{
+  "php": "8.3",
+  "database_version": "3.2.1.0",
+  "upstream_sha256": "c41d9d118d5c8106db2eba8b3c5a4cb60d3e426fd243498358d90704a429b303",
+  "source": "https://github.com/geoffhumphrey/brewcompetitiononlineentry/tree/9990ab860187770535269659f7499d1a74f23bba"
+}

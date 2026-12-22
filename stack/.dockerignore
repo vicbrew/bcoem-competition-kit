@@ -1,0 +1,8 @@
+*
+!Dockerfile
+!app.ini
+!app.conf
+!health.php
+!config.php
+!check-config.php
+!releases

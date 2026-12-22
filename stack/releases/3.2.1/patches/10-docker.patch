@@ -1,0 +1,49 @@
+diff --git a/.htaccess b/.htaccess
+index 8632006..ae20d34 100644
+--- a/.htaccess
++++ b/.htaccess
+@@ -24,8 +24,7 @@ IndexIgnore *
+ DirectoryIndex index.php
+ 
+ RewriteEngine on
+-RewriteCond %{HTTPS} off
+-RewriteRule (.*) https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
++# Local loopback demo. Production requires TLS at the reverse proxy.
+ 
+ # If storing your installation in a sub-folder, uncomment the following line (remove the # symbol) and replace [subfolder] with the name of your subfolder
+ # RewriteBase /[subfolder]
+@@ -136,7 +135,7 @@ Require all denied
+ # Prevent directory listings
+ # For security reasons, Option all cannot be overridden.
+ # Options All -Indexes
+-Options +ExecCGI +Includes +IncludesNOEXEC +SymLinksIfOwnerMatch -Indexes
++Options -ExecCGI -Includes -Indexes +FollowSymLinks
+ 
+ # Caching schema
+ <FilesMatch "\.(css|js)$">
+diff --git a/includes/constants.inc.php b/includes/constants.inc.php
+index eafae1e..c8400b2 100644
+--- a/includes/constants.inc.php
++++ b/includes/constants.inc.php
+@@ -108,7 +108,7 @@ if ((!isset($_SESSION['club_array'])) || (!empty($_SESSION['club_array']))) {
+ 
+         // Tertiary Clubs List Source: local file
+         if ($json === false) {
+-            $local = $base_url.'/js_includes/clubs.js';
++            $local = ROOT.'js_includes/clubs.js';
+             $json = fetch_clubs_js($local);
+             $club_array_backup_flag = TRUE;
+         }
+diff --git a/paths.php b/paths.php
+index 74ba700..4c35153 100644
+--- a/paths.php
++++ b/paths.php
+@@ -237,6 +237,8 @@ if (HOSTED) {
+  * @see https://github.com/geoffhumphrey/brewcompetitiononlineentry/issues/781
+  */
+ 
++// Give each Compose project its own browser session name.
++if (!HOSTED) $installation_id = getenv('BCOEM_INSTALLATION') ?: '';
+ if (empty($installation_id)) $prefix_session = md5(__FILE__);
+ else $prefix_session = md5($installation_id);
+ 
