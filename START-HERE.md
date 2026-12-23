@@ -1,6 +1,8 @@
 # Start here
 
-This kit runs a homebrew competition website, [BCOE&M](https://github.com/geoffhumphrey/brewcompetitiononlineentry) 3.2.1. You set up and rehearse on your own computer, then move the site to a small cloud server.
+This kit runs a homebrew competition website, [BCOE&M](https://github.com/geoffhumphrey/brewcompetitiononlineentry) 3.2.1. You set up and test on your own computer, then move the site to a small cloud server.
+
+**Just want to look around?** Do steps 1 to 3 below, then click **New competition** and choose a test competition. It comes filled with made-up people, entries and judges. The sign-in details are in **Help**, under **Test logins**.
 
 ## What you need
 
@@ -16,15 +18,16 @@ This kit runs a homebrew competition website, [BCOE&M](https://github.com/geoffh
 3. Double-click **Manage competitions.cmd**.
 4. Click **New competition** and give it a short name, such as `winter-open-2027`. The first one takes several minutes.
 5. Your browser opens the setup screens. Work through them all. Setup is only possible on your own computer, never on the public server.
-6. Look around, add some made-up entries, then click **Back up**.
+6. Want to see one already in full swing? Click **New competition** again and choose a test competition. It comes with made-up people, entries and results. The sign-in details are in **Help**, under **Test logins**.
+7. Look around, add some made-up entries, then click **Back up**.
 
 Already running BCOE&M somewhere? Use **Import existing site** instead. See [README.md](README.md).
 
 ## Put it on the internet
 
-Follow [SERVER-GUIDE.md](SERVER-GUIDE.md). Use one small server per competition. The Lightsail plan with 1 GB of memory suits about 100 entrants.
+In the manager, select your competition and click **Put online**. The full steps are under **Help**, and in [SERVER-GUIDE.md](SERVER-GUIDE.md). Use one small server per competition. The Lightsail plan with 1 GB of memory suits about 100 entrants.
 
-The server's clock is set to Melbourne time. Elsewhere, change `Australia/Melbourne` in `server/setup.sh` and `stack/app.ini` before you make the upload package.
+The server's clock is set to Melbourne time. Elsewhere, change `Australia/Melbourne` in `server/setup.sh` and `stack/app.ini` before you click **Put online**.
 
 ## Keep private
 

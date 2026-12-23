@@ -13,6 +13,7 @@ import socket
 import ssl
 import subprocess
 import tarfile
+import tempfile
 import time
 import urllib.request
 from pathlib import Path
@@ -25,7 +26,9 @@ NETWORK = "bcoem-public"
 RESTIC = "restic/restic:0.20.0"
 HOST = "competitions"
 KEEP = ("--keep-daily", "14", "--keep-weekly", "8", "--keep-monthly", "12")
-KEEP_LOCAL = 3
+UPDATE_DAYS = 35  # warn when PHP and Linux packages in a competition are older than this
+KEEP_LOCAL = 3  # on the server, once each backup is also in separate storage
+KEEP_LOCAL_ONLY = 14  # on the server, while there is no separate storage
 DEFAULTS = {"http": 80, "https": 443, "test_certificates": False, "alert_url": ""}
 PAGE = ('<!doctype html><meta name="viewport" content="width=device-width"><title>Back shortly</title>'
         '<body style="font-family:sans-serif;max-width:32em;margin:15vh auto;padding:0 1em">'
@@ -124,6 +127,7 @@ def go_live(name, domain):
     taken = next((s.name for s in m.sites() if s.domain == domain and s.name != name), None)
     if taken:
         raise ValueError(f"{domain} belongs to {taken}. Run take-down {taken} first.")
+    m.refuse_test(site)
     if not settings()["test_certificates"]:
         try:
             found = sorted({a[4][0] for a in socket.getaddrinfo(domain, 443, type=socket.SOCK_STREAM)})
@@ -260,6 +264,13 @@ def alerts(address):
     m.say("Saved. It is called after every nightly backup.")
 
 
+def outdated(site):
+    """Days since this competition was last updated, if that is too long ago. Otherwise None."""
+    built = site.built()
+    days = int((time.time() - built) / 86400) if built else 0
+    return days if days > UPDATE_DAYS else None
+
+
 def nightly():
     """Back up every public competition. One failure never stops the others."""
     problems, done = [], []
@@ -276,10 +287,10 @@ def nightly():
             made = made.replace(folder / made.name)
             if offsite():
                 restic("backup", "--quiet", "--host", HOST, "--tag", s.name, f"/data/nightly/{made.name}")
-                # Older local copies go only once this one is safely stored.
-                own = sorted(f for f in folder.glob("*.zip") if re.fullmatch(re.escape(s.name) + r"-\d{8}-\d{6}-[0-9a-f]{6}\.zip", f.name))
-                for f in own[:-KEEP_LOCAL]:
-                    f.unlink()
+            # Older copies go only once this one is safely made, and stored if there is storage.
+            own = sorted(f for f in folder.glob("*.zip") if re.fullmatch(re.escape(s.name) + r"-\d{8}-\d{6}-[0-9a-f]{6}\.zip", f.name))
+            for f in own[:-(KEEP_LOCAL if offsite() else KEEP_LOCAL_ONLY)]:
+                f.unlink()
             done.append(s.name)
         except Exception as e:
             problems.append(f"{s.name} was not backed up: {e}")
@@ -293,7 +304,11 @@ def nightly():
         except Exception as e:
             problems.append(f"Tidying or checking the stored backups failed: {e}")
     private_write(DATA / "last-backup.json", json.dumps(dict(time=time.time(), done=done, problems=problems), indent=2) + "\n")
-    ping(not problems)
+    late = [s.name for s in sites if outdated(s)]
+    if late:
+        m.say("Due for an update: " + ", ".join(late))
+    # Mondays only, so a late update never hides a failed backup on the other days.
+    ping(not problems and not (late and time.localtime().tm_wday == 0))
     if problems:
         raise RuntimeError("\n".join(problems))
     m.say("Backed up: " + (", ".join(done) or "nothing"))
@@ -336,6 +351,8 @@ def health():
             line(status < 400, f"{s.url} answers with status {status}")
             if days is not None:
                 line(days > 14, f"certificate valid for {days} more days")
+            late = outdated(s)
+            line(not late, f"{s.name}: PHP {s.php()}" + (f", last updated {late} days ago. Run: competition update {s.name}" if late else ""))
         except Exception as e:
             line(False, f"{s.name} ({s.domain}): {e}")
     free = shutil.disk_usage(BASE).free / 1024 ** 3
@@ -383,6 +400,17 @@ def package():
     return dest
 
 
+def install():
+    """Install the package uploaded to the signed-in user's home folder. Competitions are not touched."""
+    home = Path(os.path.expanduser("~" + os.environ.get("SUDO_USER", "root")))
+    package = home / "competition-server.tar.gz"
+    if not package.is_file():
+        raise ValueError(f"Upload competition-server.tar.gz to {home} first.")
+    with tempfile.TemporaryDirectory() as folder:
+        subprocess.run(["tar", "--no-same-owner", "-xzf", str(package), "-C", folder], check=True)
+        subprocess.run(["bash", f"{folder}/competition-server/server/setup.sh"], check=True)
+
+
 def run(action, name=None, archive=None):
     if action == "go-live":
         return go_live(name, archive)
@@ -396,4 +424,4 @@ def run(action, name=None, archive=None):
         network()
         proxy("pull", "caddy")
         return refresh()
-    return {"health": health, "setup-backups": setup_backups, "nightly": nightly}[action]()
+    return {"install": install, "health": health, "setup-backups": setup_backups, "nightly": nightly}[action]()

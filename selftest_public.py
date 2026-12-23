@@ -175,10 +175,16 @@ def tests(work):
     t.check("Restored entries match", lambda: t.need(c.key_counts() == a.key_counts(), "differ"))
     c.stop()
     t.check("Health check passes", s.health)
+    real_built = m.Site.built
+    m.Site.built = lambda self: t.time.time() - 40 * 86400
+    try:
+        t.check("Health check warns when an update is overdue", lambda: t.expect_failure(s.health, "problem"))
+    finally:
+        m.Site.built = real_built
 
     # An update must hide the half-finished copy from visitors, then serve the new one.
     real_image, real_open, seen = m.Release.image, m.Site.open_and_migrate, []
-    m.Release.image = lambda self, fresh=False: real_image(self)
+    m.Release.image = lambda self, fresh=False, **k: real_image(self)
 
     def watched(self):
         real_open(self)

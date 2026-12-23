@@ -4,7 +4,17 @@
 
 Each competition has its own database, uploads, passwords and address. Double-click **Manage competitions.cmd** to use the manager. Start Docker Desktop (Linux containers) first. You also need Python 3 with Tk.
 
-**To put a competition on the internet, follow [SERVER-GUIDE.md](SERVER-GUIDE.md).** On this computer, the manager is for rehearsal only: it uses plain HTTP on 127.0.0.1. Backups made here are not encrypted, and contain personal data once you import a real site.
+**To put a competition on the internet, follow [SERVER-GUIDE.md](SERVER-GUIDE.md).** On this computer, the manager is for setting up and testing only: it uses plain HTTP on 127.0.0.1. Backups made here are not encrypted, and contain personal data once you import a real site.
+
+## Look around or test a version, with made-up data
+
+For organisers who want to see how BCOE&M works, and for developers testing a change. You need no server, and nothing in it is real.
+
+Click **New competition** and choose how far along the test competition should be: entries open, judging day, or finished with results published. Pick the BCOE&M version to try. To try your own code, add it first with **Add version**, **Choose my folder**. The accounts and password are in **Help**, under **Test logins**.
+
+The manager then signs in as an administrator, an entrant and a judge, opens every page it can reach, and reports crashes and database errors. It does the same after you update a test competition or try an update on a copy of one. To check again at any time, run `python manager.py check-pages NAME`. The last report is in `page-check.txt`.
+
+A test competition cannot be put online, because its password is published here. The made-up data is in `testdata.py`.
 
 ## Check it once
 
@@ -14,12 +24,17 @@ Double-click **Test with Docker.cmd**. It creates temporary competitions with ma
 
 | Button | What it does |
 | --- | --- |
-| **New competition** | Creates an empty site and opens its setup screens. |
+| **Help** | Explains each button, and how to get the files an import needs. |
+| **New competition** | Creates an empty site, or a **test competition** already filled with made-up people, entries and results. |
 | **Import existing site** | Copies another BCOE&M server into a new competition. |
-| **Restore a copy** | Restores a backup ZIP under a new name. |
+| **Restore backup** | Loads a backup ZIP under a new name. |
+| **Make a copy** | Makes a separate copy of the selected competition, with email and payments off. |
 | **Start and open / Stop** | Data is kept when stopped. |
+| **Add version** | Adds a downloaded BCOE&M release, or your own changed copy, for **Update** to use. |
 | **Update** | Moves to a newer BCOE&M release, or collects PHP and MariaDB fixes on the same one. |
 | **Undo last update** | Returns to the copy kept before the last update. |
+| **Delete** | Permanently removes a competition and its earlier versions, after you type its name. Backup ZIPs are kept. |
+| **Put online** | Makes the files to upload to your server, opens their folder and shows the next steps. |
 | **Back up** | Briefly pauses the site and saves a verified ZIP in `backups`. |
 
 If a restore or import shows **Incomplete**, fix the cause shown in the console and run it again with the same name.
@@ -34,24 +49,29 @@ An update never changes the original application data:
 4. The manager checks the database version, BCOE&M's own error report, and the number of entries, accounts and payments.
 5. If everything passes, the copy takes over the same address. If anything fails, the original starts again.
 
-**Rehearse first:** back up, use **Restore a copy**, update the copy, and look through it. Then update the real one.
+**Test it first:** click **Update**, then **Try on a copy first**. The manager makes the copy, updates it and opens it. Look through it, then update the real one.
 
 **Undo has a limit.** Entries, accounts and payments added after the update are not in the earlier copy.
 
-Earlier copies stay on disk. `python -B manager.py list` shows them. When you are certain you no longer need one, remove it permanently with `docker compose -p PROJECT-NAME down --volumes`.
+Earlier copies stay on disk until you **Delete** the competition. `python -B manager.py list` shows them. When you are certain you no longer need one, remove just that one with `docker compose -p PROJECT-NAME down --volumes`.
 
-### Add a new BCOE&M release
+### Add a new BCOE&M version
 
-1. Download **Source code (tar.gz)** from the [BCOE&M releases page](https://github.com/geoffhumphrey/brewcompetitiononlineentry/releases).
-2. Run `python -B manager.py add-release 3.3.0 C:\path\to\file.tar.gz`, using the real version number.
-3. It copies the current patches, builds a test image and stops if a patch no longer fits or the release needs a new setting. No competition is changed.
-4. Use **Update** on a restored copy.
+1. Click **Add version**, then **Open releases page**. Download **Source code** (zip or tar.gz) and leave it packed.
+2. Choose the downloaded file. The manager copies the current patches and builds it. It stops if a patch does not fit or the version needs a new setting. No competition is changed. A patch the new version already contains in full is skipped.
+3. Select a competition, click **Update**, then **Try on a copy first**.
 
-If a patch fails because the new release already includes that fix, it can be dropped for that release. That needs someone comfortable with patches.
+If a patch only partly fits, it needs adjusting by someone comfortable with patches.
+
+### Run your own changed copy
+
+Click **Add version**, then **Choose my folder**, and pick your edited BCOE&M folder. It is added as `3.2.1-local-1`, then `-local-2` and so on. The kit's patches are applied on top, line endings changed by Git on Windows are put right, and changed PHP files are checked for mistakes. `site/config.php`, uploads, database files, keys and other private files are left out. The console lists what was left out and which files differ from the official version.
+
+Imports use the newest official version, and so do new competitions unless you pick another. An official download with a version number you already have, such as a hotfix, is added as `3.2.1-build-1`.
 
 ### Change the PHP version
 
-Edit `"php": "8.3"` in `stack/releases/<version>/release.json`, then use **Update** on a restored copy and keep the same BCOE&M number. Change PHP and BCOE&M in separate updates, so you know which one caused a problem.
+Edit `"php": "8.3"` in `stack/releases/<version>/release.json`, then click **Update**, keep the same BCOE&M number and choose **Try on a copy first**. Change PHP and BCOE&M in separate updates, so you know which one caused a problem.
 
 ## Your configuration
 
@@ -67,7 +87,7 @@ After editing `stack/config.php`, use **Update** for it to take effect. Never pu
 
 ## Import your live site
 
-Do this as a rehearsal first. It only reads the files you give it.
+Do a test import first. It only reads the files you give it.
 
 1. **On the live server, export the database.** Locking matters because BCOE&M mixes MyISAM and InnoDB tables. Replace the user and database names:
 
@@ -102,6 +122,7 @@ Modules are PHP code with full access to the competition's data. Add only code y
 
 ```powershell
 python -B manager.py list
+python -B manager.py add-release C:\path\to\download-or-folder
 python -B manager.py update beerfest-copy --release 3.3.0
 python -B manager.py rollback beerfest-copy
 python -B manager.py import beerfest-copy C:\private\live.sql --uploads C:\private

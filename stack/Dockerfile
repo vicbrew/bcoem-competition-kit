@@ -10,9 +10,16 @@ COPY config.php check-config.php /settings/
 RUN set -eu; mkdir /app; cd /app; \
     tar -xzf /release/upstream.tar.gz --strip-components=1; \
     for p in /release/patches/*.patch; do \
-      [ -f "$p" ] || continue; echo "Applying ${p##*/}"; \
-      patch --binary --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$p"; \
+      [ -f "$p" ] || continue; \
+      if patch --binary --batch --forward --fuzz=0 --dry-run -p1 < "$p" > /tmp/patch.log 2>&1; then \
+        echo "Applying ${p##*/}"; patch --binary --batch --forward --fuzz=0 --no-backup-if-mismatch -p1 < "$p"; \
+      elif patch --binary --force --reverse --fuzz=0 --dry-run -p1 < "$p" > /dev/null 2>&1; then \
+        echo "Already included: ${p##*/}"; \
+      else cat /tmp/patch.log; echo "This version does not fit the fix ${p##*/}"; exit 1; fi; \
     done; \
+    if [ -f /release/changed.txt ]; then \
+      while IFS= read -r f; do php -l "$f" > /tmp/lint.log 2>&1 || { cat /tmp/lint.log; echo "PHP mistake in $f"; exit 1; }; done < /release/changed.txt; \
+    fi; \
     php /settings/check-config.php site/config.sample.php /settings/config.php; \
     cp /settings/config.php site/config.php; \
     php -l site/config.php; php -l paths.php; php -l index.php

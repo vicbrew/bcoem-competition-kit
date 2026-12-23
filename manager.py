@@ -3,6 +3,7 @@ import argparse
 import gzip
 import hashlib
 import html
+import io
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -26,6 +27,8 @@ BACKUPS = BASE / "backups"
 PORTS = range(18101, 20000)
 FIRST_RELEASE = "3.2.1"  # records and backups made before releases were tracked
 IMAGE = "bcoem-web"
+TEST_DOMAIN = "test.example"  # sign-in names in test competitions. Reserved for examples, so never real people
+VERSION_FILE = "includes/current_version.inc.php"
 BUILD_FILES = ("Dockerfile", "app.conf", "app.ini", "check-config.php", "config.php", "health.php")
 LOGIN = 'export MYSQL_PWD="$(cat /run/competition/app/password)"; '
 QUERY = LOGIN + 'exec mariadb --no-defaults -ubcoem -N -B --binary-mode bcoem'
@@ -73,6 +76,27 @@ def server():
     return module
 
 
+def testdata():
+    """Made-up competitions and page checks. Not part of the server package."""
+    import testdata as module
+    module.m = sys.modules[__name__]
+    return module
+
+
+def is_test(site):
+    """True for a test competition, and for any copy or backup of one."""
+    try:
+        return int(site.sql(f"SELECT COUNT(*) FROM `{site.prefix}users` WHERE user_name LIKE '%@{TEST_DOMAIN}';") or 0) > 0
+    except (subprocess.CalledProcessError, ValueError):
+        return False
+
+
+def refuse_test(site):
+    if is_test(site):
+        raise ValueError(f"{site.name} is a test competition. Its sign-in details are published in this kit, so anyone could "
+                         "use them. It cannot be put online.")
+
+
 def sites():
     found = []
     for f in sorted(SITES.glob("*.json")):
@@ -112,15 +136,33 @@ def check_space():
 # ---------------------------------------------------------------- releases
 
 def version_key(name):
-    if not re.fullmatch(r"\d+(\.\d+){1,3}", name):
+    """Sort key: four version numbers, then 0, or the count for names such as 3.2.1-local-2 and 3.2.1-build-1."""
+    found = re.fullmatch(r"(\d+(?:\.\d+){1,3})(?:-(?:local|build)-([1-9]\d{0,3}))?", name)
+    if not found:
         raise ValueError("Use a release number such as 3.3.0")
-    parts = [int(n) for n in name.split(".")]
-    return tuple(parts + [0] * (4 - len(parts)))
+    parts = [int(n) for n in found[1].split(".")]
+    return tuple(parts + [0] * (4 - len(parts)) + [int(found[2] or 0)])
 
 
-def releases():
+def releases(official=False):
+    """Versions held here, oldest first. official leaves out your own changed copies (-local-)."""
     names = [f.parent.name for f in RELEASES.glob("*/release.json")]
-    return sorted(names, key=version_key)
+    return sorted((n for n in names if not (official and "-local-" in n)), key=version_key)
+
+
+def update_choices(name):
+    """Versions this competition can move to. Its database cannot go back to an older one."""
+    current = version_key(Site.load(name).release)[:4]
+    return [r for r in releases() if version_key(r)[:4] >= current]
+
+
+def ask_release(name):
+    """On the command line, ask which version to use when there is a choice."""
+    choices, current = update_choices(name), Site.load(name).release
+    if len(choices) < 2 or not sys.stdin.isatty():
+        return current
+    say(f"{name} runs BCOE&M {current}. Versions here: {', '.join(choices)}")
+    return input(f"Update to which version? Press Enter for {choices[-1]}: ").strip() or choices[-1]
 
 
 class Release:
@@ -130,8 +172,8 @@ class Release:
         version_key(name)
         self.name, self.folder = name, RELEASES / name
         if not (self.folder / "release.json").is_file():
-            raise ValueError(f"Release {name} is not installed here. Available: {', '.join(releases())}. "
-                             "See 'Add a new BCOE&M release' in README.md.")
+            raise ValueError(f"BCOE&M {name} has not been added here. Available: {', '.join(releases())}. "
+                             "Use Add version in the manager first.")
         self.info = json.loads((self.folder / "release.json").read_text(encoding="utf-8"))
         self.php, self.database_version = self.info["php"], self.info["database_version"]
         if not re.fullmatch(r"\d+\.\d+", self.php):
@@ -145,53 +187,162 @@ class Release:
             h.update(f"{f.name}:{digest(f)}\n".encode())
         return h.hexdigest()[:10]
 
-    def image(self, fresh=False):
-        """Return an image for exactly these files. fresh also collects PHP and Linux fixes."""
+    def image(self, fresh=False, reuse=86400):
+        """Return an image for exactly these files. fresh also collects PHP and Linux fixes. It accepts an earlier fresh
+        build that is less than reuse seconds old."""
         start = f"{self.name}-{self.fingerprint()}-"
-        if not fresh:
-            r = dock("image", "ls", "--filter", f"reference={IMAGE}:{start}*", "--format", "{{.Tag}}",
-                     stdout=subprocess.PIPE)
-            tags = sorted(r.stdout.decode().split())
-            if tags:
-                return f"{IMAGE}:{tags[-1]}"
+        r = dock("image", "ls", "--filter", f"reference={IMAGE}:{start}*",
+                 *(["--filter", "label=bcoem.fresh=1"] if fresh else []), "--format", "{{.Tag}}", stdout=subprocess.PIPE)
+        tags = sorted(r.stdout.decode().split())
+        if tags and (not fresh or tags[-1][len(start):] > time.strftime("%Y%m%d%H%M%S", time.localtime(time.time() - reuse))):
+            return f"{IMAGE}:{tags[-1]}"
         check_space()
         tag = f"{IMAGE}:{start}{time.strftime('%Y%m%d%H%M%S')}"
         say(f"Building BCOE&M {self.name} on PHP {self.php}. This can take several minutes.")
-        dock("build", *(["--pull", "--no-cache"] if fresh else []), "--build-arg", f"RELEASE={self.name}",
+        dock("build", "--pull", *(["--no-cache", "--label", "bcoem.fresh=1"] if fresh else []), "--build-arg", f"RELEASE={self.name}",
              "--build-arg", f"PHP_VERSION={self.php}", "-t", tag, ".")
         return tag
 
 
-def add_release(name, archive):
-    """Register an official BCOE&M .tar.gz, reuse the newest patches and prove that it builds."""
-    version_key(name)
-    folder = RELEASES / name
-    if folder.exists():
-        raise ValueError(f"Release {name} is already installed.")
-    with tarfile.open(archive, "r:gz") as t:
-        member = next((m for m in t if PurePosixPath(m.name).parts[1:] == ("includes", "current_version.inc.php")), None)
-        if not member:
-            raise ValueError("That is not a BCOE&M source archive. Download 'Source code (tar.gz)' from its GitHub release page.")
-        text = t.extractfile(member).read().decode("utf-8", "replace")
-    found = re.search(r'\$current_version\s*=\s*"([\d.]+)"', text)
-    if not found or version_key(found[1]) != version_key(name):
-        raise ValueError(f"The archive contains version {found[1] if found else 'unknown'}, not {name}.")
-    base = Release(releases()[-1])
-    folder.mkdir()
-    try:
-        shutil.copyfile(archive, folder / "upstream.tar.gz")
-        shutil.copytree(base.folder / "patches", folder / "patches")
-        (folder / "release.json").write_text(json.dumps(dict(
-            php=base.php, database_version=found[1], upstream_sha256=digest(folder / "upstream.tar.gz"),
-            source=f"https://github.com/geoffhumphrey/brewcompetitiononlineentry/releases/tag/v{name}"), indent=2) + "\n",
-            encoding="utf-8")
-        Release(name).image()
-    except BaseException:
-        shutil.rmtree(folder)
-        say(f"Release {name} was not added. A patch may already be included in it, or need adjusting: "
-            "see the build output above.")
-        raise
-    say(f"Release {name} is ready. No competition was changed. Try it on a restored copy first.")
+def read_source(tar):
+    """The files in a .tar.gz source archive, without its top folder: {path: contents}."""
+    files = {}
+    with tarfile.open(tar, "r:gz") as t:
+        for f in t:
+            path = "/".join(PurePosixPath(f.name).parts[1:])
+            if f.isfile() and path:
+                files[path] = t.extractfile(f).read()
+    return files
+
+
+def write_source(files, dest):
+    """Write the same bytes for the same files every time, so an unchanged copy is recognised."""
+    with dest.open("wb") as raw, gzip.GzipFile("", "wb", fileobj=raw, mtime=0) as z, tarfile.open(fileobj=z, mode="w") as t:
+        for path in sorted(files):
+            info = tarfile.TarInfo("bcoem/" + path)
+            info.size, info.mode = len(files[path]), 0o644
+            t.addfile(info, io.BytesIO(files[path]))
+
+
+def private_file(path):
+    """True for files in a working folder that are personal, secret or not part of the program."""
+    parts = path.lower().split("/")
+    return (parts[0] in (*FOLDERS, "user_temp") or "node_modules" in parts
+            or any(p.startswith(".") for p in parts) or re.match(r"site/.*config", path, re.I) is not None
+            or re.search(r"(config\.json|\.(sql|gz|tgz|tar|zip|7z|log|bak|old|orig|rej|db|pem|key|ppk|sublime-\w+|code-workspace))$",
+                         path, re.I) is not None)
+
+
+def read_folder(folder, base):
+    """The program files in someone's own BCOE&M folder. base holds the official files to compare with."""
+    folder, files, skipped = Path(folder), {}, []
+    if not (folder / VERSION_FILE).is_file():
+        inside = [f for f in folder.iterdir() if (f / VERSION_FILE).is_file()]
+        if len(inside) != 1:
+            raise ValueError("That folder is not a copy of BCOE&M. Choose the folder that contains index.php.")
+        folder = inside[0]
+    for here, folders, names in os.walk(folder):
+        folders[:] = [f for f in folders if f not in (".git", "node_modules")]
+        for n in names:
+            f = Path(here) / n
+            path = f.relative_to(folder).as_posix()
+            if path == ".git":
+                continue
+            if path not in base and private_file(path) or f.is_symlink():
+                skipped.append(path)
+                continue
+            data = f.read_bytes()
+            if path in base and data != base[path] and b"\0" not in data[:8000]:
+                # Git on Windows changes line endings. Put the official ones back, or our patches will not fit.
+                plain, official = data.replace(b"\r\n", b"\n"), base[path]
+                if plain == official.replace(b"\r\n", b"\n"):
+                    data = official
+                elif b"\r\n" not in official:
+                    data = plain
+                elif official.count(b"\r\n") == official.count(b"\n"):
+                    data = plain.replace(b"\n", b"\r\n")
+            files[path] = data
+    if skipped:
+        say(f"Left out {len(skipped)} private or unrelated file(s): " + ", ".join(sorted(skipped)[:12])
+            + (" ..." if len(skipped) > 12 else ""))
+    return files
+
+
+def add_release(source):
+    """Add a BCOE&M version from an official download, or from a folder holding your own changed copy.
+
+    Our patches are applied to it and it is built, so problems show up before any competition uses it."""
+    source = Path(source)
+    local = source.is_dir()
+    official = releases(official=True)
+    with tempfile.TemporaryDirectory() as temp:
+        if local:
+            text = next((f.read_text(encoding="utf-8", errors="replace") for f in
+                         [source / VERSION_FILE, *source.glob("*/" + VERSION_FILE)] if f.is_file()), "")
+        elif zipfile.is_zipfile(source):
+            with zipfile.ZipFile(source) as z:
+                files = {"/".join(PurePosixPath(n).parts[1:]): z.read(n) for n in z.namelist() if not n.endswith("/")}
+            text = files.get(VERSION_FILE, b"").decode("utf-8", "replace")
+        elif tarfile.is_tarfile(source):
+            files = read_source(source)
+            text = files.get(VERSION_FILE, b"").decode("utf-8", "replace")
+        else:
+            text = ""
+        found = re.search(r'\$current_version\s*=\s*"([\d.]+)"', text)
+        if not found:
+            raise ValueError("That is not BCOE&M. Choose the folder that contains index.php." if local else
+                             "That is not a BCOE&M download. On its GitHub release page, choose 'Source code' "
+                             "(zip or tar.gz).")
+        number = version_key(found[1])[:4]
+        name = ".".join(str(n) for n in (number if number[3] else number[:3]))
+        if number < version_key(official[0])[:4]:
+            raise ValueError(f"That is BCOE&M {name}. This kit only runs {official[0]} or newer, so it was not added.\n\n"
+                             "To bring in a site that runs an older version, use Import existing site. "
+                             "It upgrades the copy's database for you.")
+        same = [r for r in releases() if version_key(r)[:4] == number]
+        # Patches come from the closest official version we already have.
+        base = Release(next((r for r in reversed(official) if version_key(r)[:4] == number), official[-1]))
+        original = read_source(base.folder / "upstream.tar.gz")
+        if local:
+            files = read_folder(source, original)
+        for r in same:
+            if read_source(RELEASES / r / "upstream.tar.gz") == files:
+                say(f"This is identical to {r}, which is already here.")
+                return r
+        if local or same:
+            last = max([version_key(r)[4] for r in same] or [0])
+            name += f"-{'local' if local else 'build'}-{last + 1}"
+        changed = sorted(p for p in files if files[p] != original.get(p))
+        if local:
+            say(f"Your copy of BCOE&M {found[1]} differs from {base.name} in {len(changed)} file(s)"
+                + (": " + ", ".join(changed[:12]) + (" ..." if len(changed) > 12 else "") if changed else "."))
+        archive = Path(temp) / "upstream.tar.gz"
+        if local or zipfile.is_zipfile(source):
+            write_source(files, archive)
+        else:
+            shutil.copyfile(source, archive)
+        folder = RELEASES / name
+        folder.mkdir()
+        try:
+            shutil.copyfile(archive, folder / "upstream.tar.gz")
+            shutil.copytree(base.folder / "patches", folder / "patches")
+            if local:  # the build checks these for PHP mistakes
+                (folder / "changed.txt").write_text("".join(p + "\n" for p in changed if p.endswith(".php")),
+                                                    encoding="utf-8", newline="\n")
+            (folder / "release.json").write_text(json.dumps(dict(
+                php=base.php, database_version=found[1], upstream_sha256=digest(folder / "upstream.tar.gz"),
+                kind="local" if local else "official", added=time.strftime("%Y-%m-%d")), indent=2) + "\n",
+                encoding="utf-8")
+            Release(name).image(fresh=True)
+        except BaseException as e:
+            shutil.rmtree(folder)
+            if isinstance(e, subprocess.CalledProcessError):
+                raise RuntimeError(f"BCOE&M {name} could not be built, so it was not added. No competition was changed.\n\n"
+                                   "The last lines above say why: a mistake in a changed PHP file, one of this kit's "
+                                   "fixes not fitting this version, or no internet connection.") from e
+            raise
+    say(f"BCOE&M {name} is ready to use. No competition was changed.")
+    return name
 
 
 # ------------------------------------------------------------ competitions
@@ -327,6 +478,18 @@ class Site:
         return {"web", "db"}.issubset(r.stdout.decode().split())
 
     # -- database
+
+    def php(self):
+        """The PHP version this competition is running, such as 8.3.38."""
+        r = self.compose("exec", "-T", "web", "php", "-r", "echo PHP_VERSION;", stdout=subprocess.PIPE)
+        return r.stdout.decode().strip()
+
+    def built(self):
+        """When its PHP and Linux packages were last collected, or None."""
+        try:
+            return time.mktime(time.strptime(self.image.rsplit("-", 1)[-1], "%Y%m%d%H%M%S"))
+        except (ValueError, OverflowError):
+            return None
 
     def sql(self, query):
         r = self.compose("exec", "-T", "db", "sh", "-ec", QUERY, input=query.encode(), stdout=subprocess.PIPE)
@@ -587,8 +750,8 @@ def restore(name, archive):
 
 # ------------------------------------------------------ updates and undoing them
 
-def update(name, release=None):
-    """Move a competition to a new release, or refresh PHP and MariaDB on the same one.
+def update(name, release=None, fresh=False):
+    """Move a competition to a new release, or refresh PHP and MariaDB on the same one. fresh never reuses a build.
 
     The original project is never modified. A copy is made from a fresh backup, updated and
     checked, and only then takes over the competition's address."""
@@ -596,7 +759,7 @@ def update(name, release=None):
     if site.pending:
         raise ValueError("Finish restoring this competition before updating it.")
     target = Release(release or site.release)
-    if version_key(target.name) < version_key(site.release):
+    if version_key(target.name)[:4] < version_key(site.release)[:4]:
         raise ValueError(f"{name} already runs {site.release}. Use rollback to undo an update.")
     if site.trial or not site.running():
         site.start()
@@ -604,8 +767,9 @@ def update(name, release=None):
         raise ValueError("Finish the setup screens before updating this competition.")
     site.verify()  # lets any overdue automatic clean-up run now, so later counts are comparable
     check_space()
+    old_php = site.php()
     # Slow, failure-prone work happens first, while the original is still online.
-    new = site.sibling(secrets.token_hex(6), release=target.name, image=target.image(fresh=True))
+    new = site.sibling(secrets.token_hex(6), release=target.name, image=target.image(fresh=True, **({"reuse": 0} if fresh else {})))
     new.compose("pull", "db")
     site.trial = new.key
     site.offline = bool(site.domain)  # visitors see a maintenance page, never the half-updated copy
@@ -626,6 +790,7 @@ def update(name, release=None):
         lost = [k for k in before if after.get(k, 0) < before[k]]
         if lost:
             raise RuntimeError(f"The update reduced the number of {', '.join(lost)}: {before} became {after}.")
+        new_php = new.php()
     except BaseException as e:
         say("The update did not pass its checks. Returning to the original.")
         try:
@@ -645,8 +810,96 @@ def update(name, release=None):
     if new.domain:
         server().refresh()
     say(f"{name} now runs {new.release} at {new.url}  {after}")
+    say(f"PHP was {old_php} and is now {new_php}.")
     say("The original is stopped and kept. Use rollback to return to it.")
     return new
+
+
+def copy_site(name, copy):
+    """Make a separate copy of a competition, with email and payments off. The original is only paused briefly."""
+    valid_name(copy)
+    if (SITES / f"{copy}.json").exists():
+        raise ValueError("That name is taken. Choose a new name.")
+    site = Site.load(name)
+    was_running = site.running()
+    if not was_running:
+        site.start()
+    try:
+        archive = site.backup()
+    finally:
+        if not was_running:
+            site.stop()
+    restore(copy, archive)
+    new = Site.load(copy)
+    switch_off_live_services(new)
+    say(f"{copy} is a separate copy of {name}.")
+    return new
+
+
+def try_update(name, release):
+    """Try an update on a separate copy. The competition itself is only paused for its backup."""
+    Release(release)
+    n, stem = 1, name[:28].rstrip("-") + "-try"
+    while (SITES / f"{stem}{'' if n == 1 else f'-{n}'}.json").exists():
+        n += 1
+    copy = stem if n == 1 else f"{stem}-{n}"
+    try:
+        copy_site(name, copy)
+        new = update(copy, release)
+    except Exception as e:
+        raise RuntimeError(f"The trial on {copy} did not work, so do not update {name} yet. {name} was not changed.\n\n{e}") from e
+    say(f"{copy} is a trial copy. Look through it, then update {name}. Email and payments are off in the copy.")
+    return new
+
+
+def backups_of(name):
+    """This competition's backup ZIPs, oldest first."""
+    return sorted(f for f in BACKUPS.glob(f"{name}-*.zip")
+                  if re.fullmatch(re.escape(name) + r"-\d{8}-\d{6}-[0-9a-f]{6}\.zip", f.name))
+
+
+def delete(name):
+    """Permanently remove a competition and the earlier versions kept by its updates. Backup ZIPs are kept."""
+    site = Site.load(name)
+    if site.domain:
+        raise ValueError(f"{name} is online at {site.domain}. Run take-down first.")
+    keys = [site.key, site.trial, (site.previous or {}).get("key", "")]
+    for project in site.retired:
+        found = re.fullmatch(f"bcoem-{re.escape(name)}-([a-f0-9]{{12}})", project)
+        if not found:
+            raise RuntimeError(f"Unexpected project {project} in the record for {name}. Nothing was deleted.")
+        keys.append(found[1])
+    # Only projects in this record are touched. The record goes last, so a failed delete can be run again.
+    for key in dict.fromkeys(k for k in keys if k):
+        old = site.sibling(key)
+        old.compose("down", "--volumes", "--remove-orphans")
+        left = dock("volume", "ls", "-q", "--filter", f"label=com.docker.compose.project={old.project}",
+                    stdout=subprocess.PIPE).stdout.decode().split()
+        if left:
+            raise RuntimeError(f"Some data for {name} could not be removed: {', '.join(left)}. Try Delete again.")
+    site.path.unlink()
+    say(f"{name} was deleted. Its backup ZIPs, if any, are still in {BACKUPS}.")
+
+
+def put_online(name, first=True):
+    """Gather what to upload in one folder: the software and, the first time, a fresh backup."""
+    site, backup = Site.load(name), None
+    if first and not site.running():
+        site.start()
+    if first:
+        refuse_test(site)
+    package = server().package()
+    for old in package.parent.glob("*.zip"):  # second names for files that are still in backups
+        if (BACKUPS / old.name).is_file():
+            old.unlink()
+    if first:
+        saved = site.backup()
+        backup = saved.name
+        try:
+            os.link(saved, package.parent / backup)  # no extra disk space
+        except OSError:
+            shutil.copyfile(saved, package.parent / backup)
+    return argparse.Namespace(folder=package.parent, backup=backup)
 
 
 def rollback(name):
@@ -744,7 +997,7 @@ def import_site(name, dump, uploads=None, release=None, prefix=None, keep_live=F
     valid_name(name)
     if prefix is not None:
         valid_prefix(prefix)
-    target = Release(release or releases()[-1])
+    target = Release(release or releases(official=True)[-1])
     with tempfile.TemporaryDirectory() as folder:
         work = Path(folder)
         read_dump(dump, work / PARTS[0])
@@ -801,7 +1054,7 @@ def import_site(name, dump, uploads=None, release=None, prefix=None, keep_live=F
 
 
 def switch_off_live_services(site):
-    """A rehearsal copy must not email entrants or accept real payments."""
+    """A test copy must not email entrants or accept real payments."""
     table = site.prefix + "preferences"
     present = site.sql("SELECT column_name FROM information_schema.columns WHERE table_schema=DATABASE() "
                        f"AND table_name='{table}';").split()
@@ -816,6 +1069,7 @@ def switch_off_live_services(site):
 # ---------------------------------------------------------------- commands
 
 SERVER_ACTIONS = {
+    "install": "server: install the software package you have just uploaded",
     "go-live": "server: give a competition its public HTTPS address",
     "take-down": "server: remove a competition's public address",
     "health": "server: check sites, certificates, disk space and backups",
@@ -843,17 +1097,30 @@ def run(action, name=None, archive=None, **options):
     if action in SERVER_ACTIONS:
         return server().run(action, name, archive)
     if action == "add-release":
-        return add_release(name, archive)
+        return add_release(archive)
     if action == "import":
         return import_site(name, archive, **options)
     if action == "restore":
         return restore(name, archive)
     if action in ("update", "rebuild"):
-        return update(name, options.get("release"))
+        fresh = options.get("fresh", False)  # for an urgent fix: keep the version, and do not reuse an earlier build
+        return update(name, options.get("release") or (Site.load(name).release if fresh else ask_release(name)), fresh)
+    if action == "put-online":
+        return put_online(name, **options)
+    if action == "delete":
+        return delete(name)
+    if action == "copy":
+        return copy_site(name, **options)
+    if action == "try-update":
+        return try_update(name, options["release"])
     if action == "rollback":
         return rollback(name)
+    if action == "check-pages":
+        return testdata().check_pages(Site.load(name))
+    if action == "new" and options.get("stage"):
+        return testdata().create(name, options["stage"], options.get("release"))
     if action == "new":
-        release = Release(options.get("release") or releases()[-1])
+        release = Release(options.get("release") or releases(official=True)[-1])
         s = Site.create(name, release=release.name)
     else:
         s = Site.load(name)
@@ -892,25 +1159,33 @@ def main():
     for action, text in (("new", "create an empty competition"), ("start", ""), ("stop", ""), ("status", ""),
                          ("backup", ""), ("check", "validate its Compose settings"),
                          ("rollback", "undo the last update"), ("list", ""),
+                         ("check-pages", "open every page of a test competition and report errors"),
+                         ("delete", "permanently remove a competition, keeping its backup ZIPs"),
                          ("update", "move to a newer release, or refresh PHP and MariaDB"),
                          ("rebuild", "same as update"), ("restore", "restore a backup under a new name"),
                          ("add-modules", "copy custom module files into a competition"),
                          ("import", "create a competition from an existing BCOE&M server"),
-                         ("add-release", "register a new BCOE&M release"),
+                         ("add-release", "add a BCOE&M version from a download or your own folder"),
                          ("package", "make the file to upload to a server"), *SERVER_ACTIONS.items()):
         p = subs.add_parser(action, help=text)
         if action == "alerts":
             p.add_argument("name", metavar="address", help="https address, or off")
-        elif action not in ("list", "package", "health", "setup-backups", "nightly", "proxy-update"):
-            p.add_argument("name", help="release number, e.g. 3.3.0" if action == "add-release" else "competition name")
+        elif action not in ("list", "package", "health", "setup-backups", "nightly", "proxy-update", "add-release", "install"):
+            p.add_argument("name", help="competition name")
         if action in ("restore", "import", "add-release", "add-modules"):
             p.add_argument("archive", type=Path, help={"restore": "backup ZIP", "import": "SQL export (.sql or .sql.gz)",
-                                                       "add-release": "official source .tar.gz",
+                                                       "add-release": "downloaded Source code file, or a BCOE&M folder",
                                                        "add-modules": "folder containing the module files"}[action])
         if action == "go-live":
             p.add_argument("archive", metavar="domain", help="e.g. beerfest.example.com")
         if action in ("new", "update", "rebuild", "import"):
             p.add_argument("--release", help="BCOE&M release to use")
+        if action in ("update", "rebuild"):
+            p.add_argument("--fresh", action="store_true",
+                           help="for an urgent security fix: download everything again, and keep the same BCOE&M version")
+        if action == "new":
+            p.add_argument("--stage", choices=("open", "judging", "finished"),
+                           help="fill it with made-up people and entries, at this stage")
         if action == "import":
             files = p.add_mutually_exclusive_group(required=True)
             files.add_argument("--uploads", type=Path, help="folder containing user_docs, user_images and mods, or a .tar.gz of them")
@@ -920,6 +1195,12 @@ def main():
                            help="final cutover only: leave email and payments switched on")
     args = vars(ap.parse_args())
     args.pop("no_uploads", None)
+    if args["action"] == "delete":
+        Site.load(args["name"])
+        say(f"This permanently deletes {args['name']} from this computer: entries, accounts, uploads and earlier versions.\n"
+            f"Backup ZIPs of it here: {len(backups_of(args['name']))}. They are kept.")
+        if input("Type its name to delete it: ").strip() != args["name"]:
+            raise ValueError("That did not match. Nothing was deleted.")
     lock = only_one(args["action"])  # held until this process ends
     run(args.pop("action"), args.pop("name", None), args.pop("archive", None), **args)
 

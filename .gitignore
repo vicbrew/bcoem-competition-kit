@@ -3,6 +3,7 @@ backups/
 competitions/
 selftest-data*/
 selftest*-result.txt
+page-check.txt
 __pycache__/
 server-data/
 upload/

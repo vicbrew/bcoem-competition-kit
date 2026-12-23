@@ -113,6 +113,14 @@ def tests(work):
     (work / "mods" / "test_module.php").write_text("<?php echo 'made-up module'; ?>")
 
     step("Build the image", m.Release(release).image)
+    check("An official download already held is recognised", lambda: need(
+        m.add_release(m.RELEASES / release / "upstream.tar.gz") == release, "not recognised"))
+    (work / "not-bcoem").mkdir()
+    check("A folder that is not BCOE&M is refused", lambda: expect_failure(lambda: m.add_release(work / "not-bcoem"), "not BCOE&M"))
+    old = work / "old-bcoem" / "includes"
+    old.mkdir(parents=True)
+    (old / "current_version.inc.php").write_text('<?php $current_version = "2.7.1.1";')
+    check("A version older than this kit is refused", lambda: expect_failure(lambda: m.add_release(old.parent), "or newer"))
     a = step("Import an older site and upgrade its database",
              lambda: m.import_site("selftest-a", dump, uploads=work, release=release))
     need(a.prefix == "baseline_", "The table prefix was not detected")
@@ -175,7 +183,7 @@ def tests(work):
         back.key == a.key and back.key_counts() == counts and file_text(back).startswith(b"%PDF"), "data differs"))
 
     real, real_image = m.Site.open_and_migrate, m.Release.image
-    m.Release.image = lambda self, fresh=False: real_image(self)  # skip a second long build
+    m.Release.image = lambda self, fresh=False, **k: real_image(self)  # skip a second long build
 
     def broken(self):
         raise RuntimeError("simulated update failure")
@@ -188,6 +196,12 @@ def tests(work):
     check("Original is running and unchanged after the failure", lambda: need(
         after.key == a.key and after.running() and after.key_counts() == counts, "original affected"))
     check("Duplicate names are refused", lambda: expect_failure(lambda: m.restore("selftest-b", backup), "exists"))
+
+    made = step("Making a finished test competition and opening its pages", lambda: m.testdata().create("selftest-made", "finished"))
+    check("Every page of the test competition opens without errors", lambda: need(
+        "No errors found" in m.testdata().check_pages(made), "see page-check.txt"))
+    check("A test competition cannot be put online", lambda: expect_failure(lambda: m.put_online("selftest-made"), "test competition"))
+    check("Real competitions are not mistaken for test ones", lambda: need(not m.is_test(after), "refused by mistake"))
 
 
 def main(tests=tests, clean_up=lambda: None):

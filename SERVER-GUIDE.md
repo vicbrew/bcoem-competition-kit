@@ -1,152 +1,317 @@
 # Put a competition on the internet
 
-The same steps work on Amazon Lightsail and Azure. Use one small server per competition.
+These steps are also in the manager, under **Help**. They work with any provider that gives you a small Ubuntu Linux server. The names used by Amazon Lightsail and Azure are given where they help.
 
-You need: a web address you control, about an hour, and a password manager.
+## Put it online
 
-## 1. Create the server
+You need about an hour, a hosting account, a password manager, and FileZilla or a similar program for uploading files. Ordinary shared web hosting usually cannot run Docker, so you need a small server of your own. Use one server per competition.
 
-| | Amazon Lightsail | Azure |
-| --- | --- | --- |
-| Create | **Instance**, Linux, **OS Only**, Ubuntu 24.04 | **Virtual machine**, Ubuntu Server 24.04, SSH key sign-in |
-| Size | 1 GB memory, 2 vCPUs | 1 GB memory or more, 2 vCPUs |
-| Disk | 40 GB | 40 GB or more |
-| Fixed address | **Networking > Attach static IP** | Public IP, **Static** |
-| Firewall | **Networking**, IPv4 and IPv6 | **Networking > Inbound port rules** |
+### 1. Create the server
 
-This suits a competition of about 100 entrants. 512 MB is not enough.
+- System: plain Ubuntu, version 24.04 LTS or newer, with no extra software. Choose an LTS (long-term support) version.
+- Size: 1 GB of memory, 2 processors and a 40 GB disk suit about 100 entrants. 512 MB of memory is not enough.
+- Address: give it a fixed (static) IP address.
+- Firewall: open ports 80 and 443 to everyone. Open port 22 to your own IP address only. Open nothing else.
+- Sign-in key: download the key file it offers and keep it private.
 
-Do not choose a Bitnami, LAMP, container service or App Service option.
+On Amazon Lightsail, choose Linux, **OS Only**, then Ubuntu 24.04 LTS or a newer LTS version. Attach a static IP and set the firewall under **Networking**, for IPv4 and IPv6. Also tick the option that allows browser SSH. Do not choose Bitnami, LAMP or a container service.
 
-Open ports **80** and **443** to everyone. Limit **22** to your own IP address. On Lightsail, also tick the option that allows browser SSH. Open nothing else.
+On Azure, choose a **Virtual machine** with Ubuntu Server 24.04 LTS or a newer LTS version, SSH key sign-in and a static public IP. Set the firewall under **Networking**, **Inbound port rules**. Do not choose App Service.
 
-## 2. Point a test address at it
+### 2. Make the files to upload
 
-Where you manage your domain, add an **A record**, for example `test.example.com`, with the server's fixed IP address. Leave your live address alone for now. If the name already has an AAAA record, remove it unless it is this server's IPv6 address.
+In the manager, select your competition and click **Put online**, then **First time on this server**. It makes two files, opens the folder that holds them, and shows the commands below with your own names filled in.
 
-## 3. Upload two files
+- `competition-server.tar.gz` is the software. It holds no entrant data or passwords.
+- The ZIP is your competition. It contains personal data, so keep it private.
 
-1. On your computer, double-click **Make upload package.cmd**. It creates `upload\competition-server.tar.gz`. It holds the software only, with no entrant data or passwords.
-2. In the manager, select your competition and click **Back up**. The ZIP is in `backups`. It contains personal data, so delete stray copies.
-3. In FileZilla, open **File > Site Manager > New site**. Choose **SFTP**, the server's IP address, **Key file**, and your `.pem` key. The user is `ubuntu` on Lightsail, or the name you chose on Azure.
-4. Copy both files across.
+### 3. Upload both files
 
-## 4. Set up the server, once
+- In FileZilla, open **File**, **Site Manager**, **New site**.
+- Choose **SFTP**, the server's IP address, **Key file**, and your key.
+- The user is `ubuntu` on Lightsail, or the name you chose on Azure.
+- Connect, then upload both files to `/home/ubuntu`, or `/home/` and your user name. FileZilla opens there.
 
-Open a terminal on the server: **Connect using SSH** on Lightsail, or **Connect** on Azure. Then run these two lines:
+If you see `bitnami` or existing website files, you are on a different server. Do not upload anything there.
+
+### 4. Set up the server, once
+
+Open a terminal on the server: **Connect using SSH** on Lightsail, or **Connect** on Azure. Run these one at a time:
 
 ```sh
 tar -xzf competition-server.tar.gz
+```
+
+```sh
 sudo bash competition-server/server/setup.sh
 ```
 
-It installs Docker, automatic Linux security updates and the nightly backup. If Linux needs a restart, that happens at 4:30 am and the competitions come back by themselves.
+This installs Docker, automatic Linux security updates and the nightly backup. If Linux needs a restart, that happens at 4:30 am and the competition comes back by itself.
 
-## 5. Load the competition and go live
+### 5. Load the competition
 
-Use your own names. The first `restore` takes several minutes.
+Use your own competition name and ZIP name. This takes several minutes.
 
 ```sh
-competition restore beerfest-2027 beerfest-rehearsal-20261222-150000-abc123.zip
-competition go-live beerfest-2027 test.example.com
+competition restore NAME BACKUP.zip
 ```
 
-`go-live` gets the security certificate and tells you when the site is ready. Open it and try signing in, registering, adding an entry, printing labels and downloading a scoresheet.
+### 6. Go live on a test address
 
-Then, in **Admin > Preferences**, re-enter the email password and send a test email. Passwords for email cannot be carried between servers.
+You can test without a domain. Take the server's IP address, change the dots to hyphens and add `.sslip.io`. For example, 203.0.113.10 becomes `203-0-113-10.sslip.io`.
 
-## 6. Connect backup storage
+To use your own domain instead, add an **A record**, such as test.example.com, with the server's IP address. If that name has an AAAA record, remove it unless it is this server's IPv6 address.
 
-Until you do this, backups exist only on the same server they are meant to protect.
+```sh
+competition go-live NAME 203-0-113-10.sslip.io
+```
 
-| Amazon | Azure |
-| --- | --- |
-| Create a private Lightsail bucket in your region. Turn on versioning. Under **Permissions**, create an access key. | Create a storage account with no public access. Turn on soft delete for blobs and containers. Create a container. Copy a key from **Access keys**. |
+It gets the security certificate and tells you when the site is ready. Open the address with https:// in front. Try signing in, registering, adding an entry, printing labels and downloading a scoresheet.
 
-For the best protection, use storage in a different account or cloud from the server.
+To change the address later, run `go-live` again with the new one.
+
+### 7. Turn on email
+
+Email passwords cannot be carried between servers. In **Admin**, **Preferences**, open the email settings, set **Update Password** to **Yes**, enter the password again and send a test email.
+
+### Afterwards
+
+The copy on your computer and the copy online are now separate. Entries made online do not appear on your computer, and changes made on your computer do not appear online. Set up backups next.
+
+## Back up the server
+
+Until you do this, backups exist only on the same server they are meant to protect, and only the 14 newest are kept.
+
+First create private storage. For the best protection, use a different account or provider from the server.
+
+- Amazon: create a private Lightsail bucket in your region. Turn on versioning. Under **Permissions**, create an access key.
+- Azure: create a storage account with no public access. Turn on soft delete for blobs and containers. Create a container. Copy a key from **Access keys**.
+
+Then run these on the server, one at a time:
 
 ```sh
 competition setup-backups
+```
+
+```sh
 competition nightly
+```
+
+```sh
 competition health
 ```
 
-`setup-backups` shows a backup password. **Save it in your password manager.** Without it, nobody can open the backups.
+The first command shows a backup password. **Save it in your password manager.** Without it, nobody can open the backups.
 
-Every night at 3:15 am the competition pauses for a few seconds, is backed up, encrypted and stored. It keeps 14 daily, 8 weekly and 12 monthly backups.
+Every night at 3:15 am the competition pauses for a few seconds, is backed up, encrypted and stored. The storage keeps 14 daily, 8 weekly and 12 monthly backups. The server also keeps the 3 newest.
 
-**To be told when a backup fails**, create a free check at a service such as healthchecks.io with a one-day schedule, then run `competition alerts https://its-address`. Also set a Lightsail or Azure alert for the server itself.
+### Be told when a backup fails
 
-## 7. Move your live site across
+Create a free check at a service such as healthchecks.io, with a one-day schedule. It tells you when a nightly backup fails or does not run, and on Mondays if the monthly update is overdue. Run this with the address it gives you:
 
-Rehearse everything above first. Choose a quiet time.
+```sh
+competition alerts https://its-address
+```
 
-1. On the old server, close entries and registration, then export the database. The user and database names are in its `site/config.php`:
+Also set an alert for the server itself with your hosting provider.
 
-   ```sh
-   mariadb-dump --lock-all-tables --hex-blob --default-character-set=utf8mb4 --result-file=live.sql -u USER -p DATABASE
-   ```
+## Move a live site across
 
-2. Copy `live.sql`, `user_docs`, `user_images` and, if you have it, `mods` into one folder. Upload that folder to the new server, here as `final`.
+This is for a competition that already runs on another server. Do a practice run first: use **Import existing site**, put the copy online at a test address and check it. Then choose a quiet time for the real move.
+
+1. On the old server, close entries and registration, then export the database. The user and database names are in its `site/config.php`.
+
+```sh
+mysqldump --no-tablespaces --hex-blob --default-character-set=utf8mb4 --result-file=live.sql -u USER -p DATABASE
+```
+
+2. Copy `live.sql`, `user_docs`, `user_images` and, if you use custom modules, `mods` into one folder called `final`. Upload that folder to the new server.
 3. On the new server, load it with email and payments left on:
 
-   ```sh
-   competition import beerfest-live final/live.sql --uploads final --keep-live
-   ```
+```sh
+competition import beerfest-live final/live.sql --uploads final --keep-live
+```
 
 4. Compare the entry, account and payment counts it prints with the old site.
-5. Change your live address's A record to the new server. When the new address has taken effect, usually within an hour:
+5. Change your live address's A record to the new server. When that has taken effect, usually within an hour, run:
 
-   ```sh
-   competition go-live beerfest-live beerfest.example.com
-   ```
+```sh
+competition go-live beerfest-live beerfest.example.com
+```
 
-6. Re-enter the email password. Send a test email and make one small real payment.
-7. Reopen entries. Delete the `final` folder: `rm -r final`.
-8. Run `competition take-down beerfest-2027` to remove the test address.
+6. Enter the email password again. Send a test email and make one small real payment.
+7. Reopen entries, then delete the uploaded folder:
+
+```sh
+rm -r final
+```
+
+8. If your test copy is still online, remove its address with `competition take-down` and its name.
 
 Keep the old server, stopped, until the competition is over. If something is wrong before you reopen entries, point the A record back.
 
-## Looking after it
+## Look after the server
 
-| Command | When |
-| --- | --- |
-| `competition health` | Weekly, and before entries open or judging starts |
-| `sudo apt update && sudo apt upgrade` | Monthly. Updates Docker. Sites pause briefly. |
-| `competition update NAME` | Monthly. Collects PHP and database fixes. Visitors see a "Back shortly" page. |
-| `competition proxy-update` | Monthly. Updates Caddy, which handles HTTPS. |
-| `competition rollback NAME` | If an update causes trouble. Entries made since the update are not in the earlier copy. |
-| `competition list` | Shows the competition, any test copies, and their addresses |
-| `competition stop NAME` | When a competition is over |
+Run these on the server, using your own competition name.
 
-Do not update in the week before judging unless you must.
+Every week, and before entries open or judging starts:
 
-To install a newer version of this software, repeat step 3 for the package only, and step 4. Competitions and backups are not touched. Then run `competition update NAME`.
+```sh
+competition health
+```
+
+Every month, collect fixes. Visitors see a "Back shortly" page for a few minutes. If it asks for a version, keep the same one. Do not do this in the week before judging unless you must. The health check shows the PHP version, and tells you when an update is overdue.
+
+```sh
+sudo apt update && sudo apt upgrade
+```
+
+```sh
+competition update NAME
+```
+
+```sh
+competition proxy-update
+```
+
+If an update causes trouble, go back. Entries made since the update are not in the earlier copy.
+
+```sh
+competition rollback NAME
+```
+
+To see what is on the server, and its address:
+
+```sh
+competition list
+```
+
+When the competition is over:
+
+```sh
+competition stop NAME
+```
+
+### What updates itself, and what does not
+
+By itself:
+
+- Linux security fixes. The server restarts at 4:30 am if one needs it.
+- The HTTPS certificate.
+
+When you run the command:
+
+- PHP and the database: `competition update NAME`
+- The web server, Caddy: `competition proxy-update`
+- BCOE&M: add the new version and upload it. See **Move to a new BCOE&M version** below.
+
+### Urgent security fix
+
+Use this when you hear of a serious PHP security problem and do not want to wait for the monthly update. You do not need to upload anything, and BCOE&M stays on the same version.
+
+1. Find the fixed PHP version for your branch, such as 8.3, on [php.net](https://www.php.net/).
+2. Run this on the server. It downloads PHP and the database again, backs up, checks the new copy and only then switches to it. The site stays online while it builds.
+
+```sh
+competition update NAME --fresh
+```
+
+3. At the end it shows the PHP version before and now. Check that it is the fixed version or later. If it is not, the fix has not reached Docker yet, which can take a day or so. Try again later.
+4. If the problem is in the web server instead, run:
+
+```sh
+competition proxy-update
+```
+
+If the risk is too serious to wait for a fix, take the site offline until it is ready. Your data is kept.
+
+```sh
+competition stop NAME
+```
+
+Undoing an update also brings back the old PHP, without the fix.
+
+### Move to a new BCOE&M version
+
+1. On your computer, click **Add version**, then select your competition and click **Update** and **Try on a copy first**. The manager makes the copy for you.
+2. Click **Put online**, then **Update the software on my server**. Upload the file it makes, as you did the first time.
+3. On the server, install it. Competitions and backups are not touched.
+
+```sh
+competition install
+```
+
+4. Update the competition. It asks which version to use.
+
+```sh
+competition update NAME
+```
 
 Each update keeps the earlier copy, so disk use grows. `README.md` explains how to remove old copies.
 
-## If the server is lost
-
-1. Create a new server and do steps 1, 2 and 4.
-2. Run `competition setup-backups` with the same storage details, and paste your saved backup password when asked.
-3. Run `competition fetch beerfest-live`. It prints where it saved the newest backup.
-4. Run `competition restore beerfest-live THAT-FILE`, then `go-live` as in step 5.
+### If the server is lost
 
 Practise this once before entries open.
 
-## If something does not work
+1. Create a new server, upload the software and set it up, as in **Put it online**, steps 1 to 4.
+2. Connect the same storage. Paste your saved backup password when asked.
 
-| What you see | What to check |
-| --- | --- |
-| `does not point anywhere yet` | The A record. New records can take a while. |
-| `HTTPS is not working yet` | The A record has this server's IP, and ports 80 and 443 are open. Then `competition health`. |
-| "Back shortly" page | `competition start NAME` |
-| Nothing loads at all | The server is running in the Lightsail or Azure console, and its firewall |
+```sh
+competition setup-backups
+```
+
+3. Get the newest backup. It prints where it saved the file.
+
+```sh
+competition fetch NAME
+```
+
+4. Load that file, then go live as in step 6.
+
+```sh
+competition restore NAME THAT-FILE
+```
+
+## Server problems
+
+### FileZilla or the terminal will not connect
+
+Your own IP address may have changed. Update the port 22 rule in the server's firewall. Check the user name and key file.
+
+### The website takes too long to respond
+
+Check that ports 80 and 443 are open, that `go-live` has finished, and that the server is running. Open the web address, not the bare IP address.
+
+### "That competition exists"
+
+It has already been loaded. Go straight to `go-live`.
+
+### "Does not point anywhere yet"
+
+Check the A record. New records can take a while.
+
+### "HTTPS is not working yet"
+
+Check that the A record has this server's IP address and that ports 80 and 443 are open. Then run:
+
+```sh
+competition health
+```
+
+### Visitors see "Back shortly"
+
+```sh
+competition start NAME
+```
+
+### Email fails with error 535
+
+The user name or password was refused. In the email settings, set **Update Password** to **Yes** and enter the password again. It goes back to No each time you open the page. With Amazon SES, use the SMTP password, not your secret access key.
 
 ## What has and has not been tested
 
-Tested on a clean Ubuntu 24.04 system running on a PC: setup, import, restore, going live, update, undo, failed update, restart, nightly backup, and recovery from S3-type storage.
+Tested on a clean Ubuntu 24.04 system running on a PC: setup, import, restore, going live, update, undo, failed update, restart, nightly backup, and recovery from S3-type storage. It was also tested with memory limited to 900 MB, with 30 people browsing at once and an update while people were browsing. That used made-up data on a faster processor than a small cloud server has.
 
-It was also tested with memory limited to 900 MB: 30 people browsing at once, and an update while people were browsing. There were no errors and no memory failures. That used made-up data with almost no entries, on a faster processor than a small cloud server has.
+Used for real on a 1 GB Lightsail server: setup, loading a competition, a real security certificate, signing in, and email through Amazon SES.
 
-Not yet tested, because they need a real server and account: a real security certificate, Lightsail buckets, Azure storage, real email and real payments. Step 5 and step 6 check each of these. Rehearse on the test address before moving the live site.
+Not yet tried for real: Lightsail buckets, Azure servers and storage, online payments, and moving a live site across.
