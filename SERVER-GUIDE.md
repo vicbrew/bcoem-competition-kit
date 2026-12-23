@@ -50,11 +50,13 @@ This installs Docker, automatic Linux security updates and the nightly backup. I
 
 ### 5. Load the competition
 
-Use your own competition name and ZIP name. This takes several minutes.
+Use your own competition name in place of `NAME`. It uses the newest backup of that competition you uploaded. This takes several minutes.
 
 ```sh
-competition restore NAME BACKUP.zip
+competition restore NAME
 ```
+
+To use a different backup, add its file name: `competition restore NAME FILE.zip`. To list the files, run `ls -lh *.zip`.
 
 ### 6. Go live on a test address
 
@@ -117,7 +119,7 @@ Also set an alert for the server itself with your hosting provider.
 
 ## Move a live site across
 
-This is for a competition that already runs on another server. Do a practice run first: use **Import existing site**, put the copy online at a test address and check it. Then choose a quiet time for the real move.
+This is for a competition that already runs on another server. Do a practice run first: click **Import existing**, then **Import from another site**, put the copy online at a test address and check it. Then choose a quiet time for the real move.
 
 1. On the old server, close entries and registration, then export the database. The user and database names are in its `site/config.php`.
 
@@ -233,7 +235,7 @@ Undoing an update also brings back the old PHP, without the fix.
 
 ### Move to a new BCOE&M version
 
-1. On your computer, click **Add version**, then select your competition and click **Update** and **Try on a copy first**. The manager makes the copy for you.
+1. On your computer, select your competition and click **Manage**, then **Update**. Click **Add a newer version** and add it. Then click **Manage** and **Update** again, and **Try on a copy first**. The manager makes the copy for you.
 2. Click **Copy to web server**, then **Update the software on my server**. Upload the file it makes, as you did the first time.
 3. On the server, install it. Competitions and backups are not touched.
 
@@ -278,13 +280,30 @@ competition restore NAME THAT-FILE
 
 Your own IP address may have changed. Update the port 22 rule in the server's firewall. Check the user name and key file.
 
-### The website takes too long to respond
+### "This site can't be reached" or the website takes too long to respond
 
-Check that ports 80 and 443 are open, that `go-live` has finished, and that the server is running. Open the web address, not the bare IP address.
+Port 443 is probably closed. Many providers, including Lightsail, open port 80 for you but not 443. `go-live` and `health` tell you when it looks closed.
 
-### "That competition exists"
+- Lightsail: your server > **Networking** > **IPv4 Firewall** > **Add rule** > **HTTPS**.
+- Azure: your server > **Networking** > **Add inbound port rule** > **HTTPS**.
 
-It has already been loaded. Go straight to `go-live`.
+Also check that `go-live` has finished and that the server is running. Open the web address, not the bare IP address.
+
+### "No competition is public yet"
+
+`go-live` has not run, or did not finish. Run it again and read its last lines.
+
+### "Already exists here"
+
+The competition has already been loaded. Go straight to `go-live`.
+
+### "No such file" or "No backup ZIP was found"
+
+To see the files you uploaded, run `ls -lh *.zip`. If nothing is listed, upload the backup ZIP again.
+
+### Not sure the new software installed
+
+`competition install` and `competition health` both show when the software was packaged. It should match the time shown when you made the upload file.
 
 ### "Does not point anywhere yet"
 

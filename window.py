@@ -32,7 +32,7 @@ def show(m):
     style.configure("Treeview.Heading", font=(family, 10, "bold"), background=beer.GRAIN,
                     relief="flat", foreground=ink, padding=(8, 8))
     style.map("Treeview.Heading", background=[("active", beer.STRAW)])
-    top = beer.Header(root, "Homebrew competitions", "BCOE&M on this computer",
+    top = beer.Header(root, "Homebrew competitions", "",
                       ("Segoe UI Black", 21) if os.name == "nt" else (family, 20, "bold"))
     top.grid(row=0, column=0, sticky="ew")
     full, half, dry = beer.pint(), beer.pint(level=.45), beer.pint(level=0)
@@ -66,6 +66,7 @@ def show(m):
                         bg=beer.GRAIN, fg=ink, activebackground=beer.GLOW,
                         command=lambda: show_page("What happened", "\n".join(panel.lines)))
     widgets, row_actions = [], []
+    watching = False
     busy, message = False, ""
     events = queue.Queue()
 
@@ -135,9 +136,14 @@ def show(m):
             events.put(("missing", str(exc)))
         except Exception as exc:
             events.put(("failure", str(exc)))
+        states()
+        events.put(("idle",))
+
+    def states(quiet=False):
+        """Work out each competition's status. The watcher calls it quietly, so it never changes the message."""
         try:
             ss = m.sites()
-            if not ss and not m.docker_running():
+            if not ss and not m.docker_running() and not quiet:
                 events.put(("offline",))
             if ss:
                 data = m.dock("ps", "--filter", "label=com.docker.compose.project", "--format", '{{.Label "com.docker.compose.project"}}|{{.Label "com.docker.compose.service"}}|{{.Status}}',
@@ -154,8 +160,23 @@ def show(m):
                         state = "Setup not finished"
                     events.put(("state", s.name, state))
         except Exception:
-            events.put(("offline",))
-        events.put(("idle",))
+            if not quiet:
+                events.put(("offline",))
+
+    def watch():
+        """Keep the Status column current without a Refresh button."""
+        def look():
+            nonlocal watching
+            try:
+                if m.docker_running():
+                    states(quiet=True)
+            finally:
+                watching = False
+        nonlocal watching
+        if not busy and not watching and not root.grab_current():
+            watching = True
+            threading.Thread(target=look, daemon=True).start()
+        root.after(15000, watch)
 
     def process():
         nonlocal busy
@@ -209,7 +230,7 @@ def show(m):
                         os.startfile(result.folder)
                     show_page("What to do next", helptext.next_steps(name, result.backup))
                 elif action == "add-release":
-                    status.set(f"BCOE&M {result} is ready. Select a competition and click Update to use it.")
+                    status.set(f"BCOE&M {result} is ready. Choose it under New competition, or under Manage, then Update.")
                 elif action == "refresh":
                     status.set("Ready when you are. Use made-up data while testing.")
                 elif result:
@@ -397,7 +418,7 @@ def show(m):
         return answer
 
     def new_form():
-        """Returns (name, options) or None."""
+        """Returns (name, options) or None. To add a version first, options is {"from": "add-release"}."""
         answer = None
         win, words = form("New competition")
         name, kind = tk.StringVar(), tk.StringVar(value="empty")  # a blank value would show every choice as selected
@@ -418,13 +439,22 @@ def show(m):
         choice("Finished: scores, places and best of show, with results published", "finished")
         words("BCOE&M version", True)
         choices, usual = m.releases(), m.releases(official=True)[-1]
-        pick = ttk.Combobox(win, values=choices, state="readonly", font=(family, 10), width=24)
+        versions = tk.Frame(win, bg=bg)
+        versions.grid(sticky="w")
+        pick = ttk.Combobox(versions, values=choices, state="readonly", font=(family, 10), width=24)
         pick.current(choices.index(usual))
-        pick.grid(sticky="w")
+        pick.pack(side="left")
+
+        def add_version():
+            nonlocal answer
+            answer = None, {"from": "add-release"}
+            win.destroy()
+
+        push(versions, "Add a newer version...", add_version).pack(side="left", padx=9)
 
         def go():
             nonlocal answer
-            wanted = name.get().strip().lower()
+            wanted, source = name.get().strip().lower(), kind.get()
             try:
                 if not wanted:
                     raise ValueError("Type a name for the competition.")
@@ -432,7 +462,7 @@ def show(m):
             except ValueError as exc:
                 messagebox.showerror("Choose another name", str(exc), parent=win)
                 return
-            answer = wanted, {"release": choices[pick.current()], "stage": None if kind.get() == "empty" else kind.get()}
+            answer = wanted, {"release": choices[pick.current()], "stage": None if source == "empty" else source}
             win.destroy()
 
         foot = tk.Frame(win, bg=bg)
@@ -441,6 +471,31 @@ def show(m):
         push(foot, "Create", go, True).pack(side="right")
         push(foot, "Cancel", win.destroy).pack(side="right", padx=9)
         entry.focus_set()
+        win.grab_set()
+        root.wait_window(win)
+        return answer
+
+    def existing_form():
+        """Which kind of existing competition to bring in. Returns "restore", "import" or None."""
+        answer = None
+        win, words = form("Import existing competition")
+
+        def go(kind):
+            nonlocal answer
+            answer = kind
+            win.destroy()
+
+        words("From a backup ZIP", True)
+        words("A ZIP made by Back up in this manager, or by the nightly backup on your server.")
+        push(win, "Choose a backup ZIP...", lambda: go("restore"), True).grid(sticky="w")
+        words("From a BCOE&M site on other hosting", True)
+        words("A site that runs somewhere else, such as a cPanel plan. You need its database export and uploaded files. "
+              "The site itself is not changed.")
+        push(win, "Import from another site...", lambda: go("import")).grid(sticky="w")
+        foot = tk.Frame(win, bg=bg)
+        foot.grid(sticky="ew", pady=(18, 0))
+        push(foot, "Help", lambda: show_help(topic("Where do I start?"), win)).pack(side="left")
+        push(foot, "Cancel", win.destroy).pack(side="right")
         win.grab_set()
         root.wait_window(win)
         return answer
@@ -465,7 +520,7 @@ def show(m):
             words(f"Backup ZIPs are kept. The newest is from {when[6:8]}/{when[4:6]}/{when[:4]} at {when[9:11]}:{when[11:13]}. "
                   "Anything changed since then will be lost.")
         else:
-            tk.Label(win, text=f"There is no backup of {name} here. To keep a copy, click Cancel, then Back up.",
+            tk.Label(win, text=f"There is no backup of {name} here. To keep a copy, click Cancel, then Manage and Back up.",
                      font=(family, 10, "bold"), fg=red, bg=bg, anchor="w", justify="left", wraplength=600).grid(sticky="ew", pady=5)
         words(f"To confirm, type {name}")
         typed = tk.StringVar()
@@ -495,9 +550,9 @@ def show(m):
         pick = ttk.Combobox(win, values=labels, state="readonly", font=(family, 10), width=40)
         pick.current(len(labels) - 1)
         pick.grid(sticky="w")
-        words("Version not listed? Close this and click Add version." if len(choices) > 1 else
-              "No other version has been added yet. Updating to the same one collects PHP and database fixes. "
-              "For a new version, close this and click Add version.")
+        words("Version not listed? Add it first, then come back here." if len(choices) > 1 else
+              "No other version has been added yet. Updating to the same one collects PHP and database fixes.")
+        push(win, "Add a newer version...", lambda: go("add-release")).grid(sticky="w", pady=(0, 6))
         words("Try on a copy first (recommended)", True)
         words(f"The manager makes the copy for you, updates it and opens it. {name} is paused briefly for a backup "
               "and is otherwise not changed.")
@@ -612,6 +667,16 @@ def show(m):
             return
         name = selection()
         archive, options = None, {}
+        if action == "new":
+            answer = new_form()
+            if not answer:
+                return
+            name, options = answer
+            action = options.pop("from", "new")
+        if action == "existing":
+            action = existing_form()
+            if not action:
+                return
         if action == "restore":
             archive = filedialog.askopenfilename(parent=root, title="Choose your own trusted competition backup",
                 initialdir=str(m.BACKUPS if m.BACKUPS.exists() else m.BASE), filetypes=[("Competition backup", "*.zip")])
@@ -623,13 +688,8 @@ def show(m):
                 return
             archive, folder, name = answer
             options = {"uploads": folder or None}
-        elif action == "new":
-            answer = new_form()
-            if not answer:
-                return
-            name, options = answer
         elif action == "restore":
-            name = simpledialog.askstring("Restore backup",
+            name = simpledialog.askstring("Import from a backup ZIP",
                 "Choose a unique name, e.g. winter-open-2027.\nUse lowercase letters, digits and hyphens.", parent=root)
             if not name:
                 return
@@ -639,15 +699,11 @@ def show(m):
             except ValueError as exc:
                 messagebox.showerror("Choose another name", str(exc), parent=root)
                 return
-        elif not name and action != "refresh":
+        elif not name and action not in ("refresh", "add-release"):
             return
         if action == "backup" and not messagebox.askokcancel("Back up competition",
                 f"Briefly pause {name} to back up its database and uploads? The web service will restart afterwards.", parent=root):
             return
-        if action == "add-release":
-            archive = version_form()
-            if not archive:
-                return
         if action == "delete" and not delete_form(name):
             return
         if action == "copy":
@@ -673,6 +729,11 @@ def show(m):
             if not answer:
                 return
             action, options = answer
+        if action == "add-release":
+            options = {}
+            archive = version_form()
+            if not archive:
+                return
         if action == "rollback" and not messagebox.askokcancel("Undo last update",
                 f"Return {name} to the copy kept before its last update?\n\n"
                 "Entries, accounts and payments added since then will not be in that copy.", parent=root):
@@ -702,19 +763,27 @@ def show(m):
         threading.Thread(target=perform, args=(action, name, archive, options), daemon=False).start()
 
     button(bar, "+ New competition", lambda: act("new"), True)
-    button(bar, "Restore backup", lambda: act("restore"))
-    button(bar, "Import existing site", lambda: act("import"))
-    button(bar, "Add version", lambda: act("add-release"))
+    button(bar, "Import existing", lambda: act("existing"))
     button(bar, "Help", show_help, side="right")
     widgets.pop()  # Help stays available while something is running
-    button(bar, "Refresh", lambda: act("refresh"), side="right")
     button(actions, "Start and open", lambda: act("start"), True)
-    button(actions, "Stop", lambda: act("stop"))
-    button(actions, "Update", lambda: act("update"))
-    button(actions, "Undo last update", lambda: act("rollback"))
-    button(actions, "Make a copy", lambda: act("copy"))
-    button(actions, "Delete", lambda: act("delete"))
-    button(actions, "Back up", lambda: act("backup"), side="right")
+    # Looking after a competition, as opposed to using it, sits in one menu so the everyday buttons stand out.
+    manage = tk.Menu(root, tearoff=0, font=(family, 11), bg="white", fg=ink, activebackground=beer.GLOW,
+                     activeforeground=ink, borderwidth=1)
+    for label, action in (("Stop", "stop"), ("Back up", "backup"), ("Make a copy", "copy"), (None, None),
+                          ("Update", "update"), ("Undo last update", "rollback"), (None, None), ("Delete", "delete")):
+        if label:
+            manage.add_command(label="  " + label + "    ", command=lambda action=action: act(action))
+        else:
+            manage.add_separator()
+
+    def show_manage(x, y):
+        if not busy and selection():
+            manage.tk_popup(x, y)
+
+    button(actions, "Manage  \u25be", lambda: show_manage(manage_button.winfo_rootx(),
+                                                          manage_button.winfo_rooty() + manage_button.winfo_height()))
+    manage_button = widgets[-1]
     online = tk.Button(foot, text="Copy to web server  \u2192", command=lambda: act("put-online"), font=(family, 12, "bold"),
                        bg="#de8e1c", fg=ink, borderwidth=0, padx=22, pady=9, cursor="hand2", activebackground=beer.GLOW,
                        disabledforeground="#a8752f")  # the step people look for, so it stands apart
@@ -723,8 +792,17 @@ def show(m):
     row_actions.append(online)
     grid.bind("<<TreeviewSelect>>", enable)
     grid.bind("<Double-1>", lambda e: act("start") if grid.identify_row(e.y) else None)
+
+    def right_click(e):
+        row = grid.identify_row(e.y)
+        if row and not busy:
+            grid.selection_set(row)
+            show_manage(e.x_root, e.y_root)
+
+    grid.bind("<Button-3>", right_click)
     root.protocol("WM_DELETE_WINDOW", lambda: status.set("Wait for the current operation to finish before closing.") if busy else root.destroy())
     refresh()
     process()
     root.after(120, lambda: act("refresh"))
+    root.after(15000, watch)
     root.mainloop()

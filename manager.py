@@ -96,6 +96,11 @@ def valid_domain(domain):
     return domain
 
 
+def on_server():
+    """True where setup.sh installed this, rather than on someone's own computer."""
+    return BASE == Path("/opt/competitions")
+
+
 def server():
     """Functions for a public server. They share this module's settings."""
     import server as module
@@ -536,7 +541,10 @@ class Site:
             self.save()
         if self.domain:
             server().refresh()
-        say(f"{self.name} is ready at {self.url}")
+        if on_server() and not self.domain:  # its 127.0.0.1 address cannot be opened from another computer
+            say(f"{self.name} is running on this server. It has no public address yet.")
+        else:
+            say(f"{self.name} is ready at {self.url}")
 
     def stop(self):
         self.compose("stop")
@@ -812,9 +820,29 @@ def unpack(archive, folder):
     return info
 
 
-def restore(name, archive):
+def uploaded_backup(name):
+    """The newest backup ZIP of this competition in the current folder, the signed-in user's home folder or backups."""
+    folders = list(dict.fromkeys([Path.cwd(), Path(os.path.expanduser("~" + os.environ.get("SUDO_USER", ""))), BACKUPS]))
+    found = [f for folder in folders if folder.is_dir() for f in folder.glob(f"{name}-*.zip")
+             if re.fullmatch(re.escape(name) + r"-\d{8}-\d{6}-[0-9a-f]{6}\.zip", f.name)]
+    if not found:
+        raise ValueError(f"No backup ZIP of {name} was found in {folders[0]}. Upload it first. "
+                         f"If its file name starts with a different name, add it: restore {name} FILE.zip")
+    newest = max(found, key=lambda f: f.name[len(name):])  # the date and time are in the name
+    say(f"Using the newest backup of {name}: {newest}")
+    return newest
+
+
+def restore(name, archive=None):
     # Only accept your own trusted SQL backups. Never import into an existing project.
     valid_name(name)
+    if (SITES / f"{name}.json").is_file() and not Site.load(name).pending:
+        raise ValueError(f"{name} already exists here, so nothing was changed. "
+                         + (f"Next: competition go-live {name} YOUR-WEB-ADDRESS" if on_server() else "Choose a new name, or start it."))
+    if archive is None:
+        archive = uploaded_backup(name)
+    elif not Path(archive).is_file():
+        raise ValueError(f"There is no file named {archive} here. Use the backup's own file name. To list them: ls -lh *.zip")
     with tempfile.TemporaryDirectory() as folder:
         work = Path(folder)
         info = unpack(archive, work)
@@ -827,6 +855,8 @@ def restore(name, archive):
         site.start()
         say("Re-enter the SMTP password and any member discount password under Admin > Preferences. "
             "BCOE&M ties them to the old database password.")
+        if on_server():
+            say(f"\nNext: competition go-live {name} YOUR-WEB-ADDRESS")
         return site
 
 
@@ -1258,7 +1288,8 @@ def main():
         elif action not in ("list", "package", "health", "setup-backups", "nightly", "proxy-update", "add-release", "install"):
             p.add_argument("name", help="competition name")
         if action in ("restore", "import", "add-release", "add-modules"):
-            p.add_argument("archive", type=Path, help={"restore": "backup ZIP", "import": "SQL export (.sql or .sql.gz)",
+            p.add_argument("archive", type=Path, nargs="?" if action == "restore" else None,
+                           help={"restore": "backup ZIP. Leave it out to use the newest one you uploaded", "import": "SQL export (.sql or .sql.gz)",
                                                        "add-release": "downloaded Source code file, or a BCOE&M folder",
                                                        "add-modules": "folder containing the module files"}[action])
         if action == "go-live":

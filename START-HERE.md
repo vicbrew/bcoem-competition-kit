@@ -19,9 +19,9 @@ This kit runs a homebrew competition website, [BCOE&M](https://github.com/geoffh
 4. Click **New competition** and give it a short name, such as `winter-open-2027`. The first one takes several minutes.
 5. Your browser opens the setup screens. Work through them all. Setup is only possible on your own computer, never on the public server.
 6. Want to see one already in full swing? Click **New competition** again and choose a test competition. It comes with made-up people, entries and results. The sign-in details are in **Help**, under **Test logins**.
-7. Look around, add some made-up entries, then click **Back up**.
+7. Look around, add some made-up entries, then click **Manage** and **Back up**.
 
-Already running BCOE&M somewhere? Use **Import existing site** instead. See [README.md](README.md).
+Already running BCOE&M somewhere? Click **Import existing**, then **Import from another site** instead. See [README.md](README.md).
 
 ## Put it on the internet
 

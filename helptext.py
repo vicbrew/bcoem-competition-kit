@@ -98,7 +98,7 @@ $ mysqldump --no-tablespaces --hex-blob --default-character-set=utf8mb4 --result
 - If it says mysqldump is not found, use mariadb-dump instead.
 - Download live.sql with FileZilla, then delete it from the server.
 
-A backup ZIP made by this manager is different. Use Restore backup for that.
+A backup ZIP made by this manager is different. For that, click Import existing, then Choose a backup ZIP.
 
 # Get the uploaded files
 - Connect to the old server with FileZilla or your host's file manager.
@@ -122,8 +122,8 @@ These files contain entrants' personal details. Keep them private and delete cop
 TOPICS = [
     ("Where do I start?", """# Pick one
 - Starting from scratch: click New competition.
-- You already have a BCOE&M site somewhere else: click Import existing site.
-- You have a backup ZIP made by this manager: click Restore backup.
+- You already have a BCOE&M site somewhere else: click Import existing, then Import from another site.
+- You have a backup ZIP made by this manager: click Import existing, then Choose a backup ZIP.
 
 # How it works
 - Set up or import your competition on this computer.
@@ -140,13 +140,13 @@ You do not need to learn Docker. This manager gives it the instructions.
 # Set it up once
 - Download Docker Desktop from docker.com and install it with the suggested options. Restart the computer if it asks.
 - Open Docker Desktop and wait until it says it is running. You can skip signing in.
-- Come back here and click Refresh.
+- Come back here. The list updates by itself within a few seconds.
 
 # Each time
 The manager starts Docker Desktop for you if it is not already running.
 
 # Take care
-Your competitions are stored inside Docker. In Docker Desktop, do not delete containers or volumes whose names start with bcoem, and do not use its reset or clean up options. Use Back up here to keep a copy outside Docker."""),
+Your competitions are stored inside Docker. In Docker Desktop, do not delete containers or volumes whose names start with bcoem, and do not use its reset or clean up options. Use Manage, then Back up, here to keep a copy outside Docker."""),
     ("Import existing site", IMPORT),
     ("New competition", """# An empty competition
 Creates an empty BCOE&M site and opens its setup screens in your browser.
@@ -171,9 +171,9 @@ Makes a separate copy of the selected competition, with its entries and uploads,
 # When to use it
 To try out settings, or to practise something before doing it for real. Email and payments are switched off in the copy.
 
-To try a new BCOE&M version you do not need this. Click Update, then Try on a copy first, and the copy is made for you.
+To try a new BCOE&M version you do not need this. Click Manage, then Update, then Try on a copy first, and the copy is made for you.
 
-When you have finished with a copy, select it and click Delete."""),
+When you have finished with a copy, select it and click Manage, then Delete."""),
     ("Delete", """# What it does
 Permanently removes the selected competition from this computer, with its entries, accounts, settings, uploads and the earlier versions kept by updates. It cannot be undone. You are asked to type its name first.
 
@@ -186,24 +186,24 @@ To clear away copies you have finished with. They take up disk space."""),
 Loads a backup ZIP as a separate competition under a new name. The original is not changed.
 
 # What you need
-A ZIP made by Back up in this manager, or by the nightly backup on your server. For a .sql file from another website, use Import existing site.
+A ZIP made by Back up (under Manage) in this manager, or by the nightly backup on your server. For a .sql file from another website, click Import existing, then Import from another site.
 
 # When to use it
 To look at old data, or to check that a backup works. Email and payments stay as they were in the backup, so take care with a copy of a live competition."""),
     ("Update", """# When a new BCOE&M version comes out
-- Click Add version. It has a button to open the releases page, where you download Source code (zip or tar.gz). Do not unpack it.
+- Select your competition and click Manage, then Update, then Add a newer version. It has a button to open the releases page, where you download Source code (zip or tar.gz). Do not unpack it.
 - Choose the downloaded file. The manager adds this kit's fixes and checks that it builds.
-- Select your competition and click Update.
+- Click Manage, then Update, again.
 - Click Try on a copy first. The manager makes the copy, updates it and opens it. Its name ends in -try. Look through it.
-- If it looks right, select your original competition, click Update again and choose Update now.
+- If it looks right, select your original competition, click Manage and Update again, and choose Update now.
 
-Versions older than the one this kit came with cannot be added. To bring in an older site, use Import existing site, which upgrades the copy.
+Versions older than the one this kit came with cannot be added. To bring in an older site, click Import existing, then Import from another site, which upgrades the copy.
 
 If a version cannot be added, it is not used and no competition changes. The kit then needs adjusting for that version.
 
 # Use your own changed copy of BCOE&M
 - Edit your BCOE&M folder as usual.
-- Click Add version, then Choose my folder.
+- Click Manage, then Update, then Add a newer version, then Choose my folder.
 - It appears in the Update list with a name such as 3.2.1-local-1. If you change more files, add the folder again and it becomes 3.2.1-local-2.
 
 Your folder is only read. Passwords, uploaded files and backups in it are left out. Start from the official BCOE&M source, not from files taken out of this kit.
@@ -214,7 +214,7 @@ Imports use the newest official version. Use Update to move one to your own copy
 Update to the version you already have to collect PHP and database fixes.
 
 # Update a competition that is on a server
-- Click Add version, then Update, then Try on a copy first.
+- Add it as above, then click Manage, then Update, then Try on a copy first.
 - Click Copy to web server, then Update the software on my server. It makes the file to upload and shows what to do next.
 
 Avoid updating in the week before judging."""),
@@ -224,7 +224,7 @@ Returns the selected competition to the copy kept before its last update.
 # Take care
 Entries, accounts and payments added since the update are not in that copy. Using Undo again takes you back to the updated one."""),
     ("Start, stop and problems", """# Start and stop
-Start and open runs the selected competition and opens it in your browser. Stop closes it. Your data is kept.
+Start and open runs the selected competition and opens it in your browser. Stop, under Manage, closes it. Your data is kept.
 
 # Setup not finished
 BCOE&M's setup screens were not all completed. Click Start and open to carry on where you left off. If the browser says you are not allowed to see the page, sign in with the administrator account you made in the first step, then click Start and open again.

@@ -57,8 +57,9 @@ systemctl daemon-reload
 systemctl enable --now competition-backup.timer
 
 echo
+[ -f "$TO/PACKAGED" ] && echo "Installed the software packaged $(cat "$TO/PACKAGED")."
 if ls "$TO"/competitions/*.json >/dev/null 2>&1; then
-  echo "The software is installed. Your competitions have not changed. Next: competition update NAME"
+  echo "Your competitions have not changed. To see them: competition list"
 else
-  echo "This server is ready. Next: competition restore NAME BACKUP.zip"
+  echo "This server is ready. Next: competition restore NAME"
 fi

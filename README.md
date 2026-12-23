@@ -10,7 +10,7 @@ Each competition has its own database, uploads, passwords and address. Double-cl
 
 For organisers who want to see how BCOE&M works, and for developers testing a change. You need no server, and nothing in it is real.
 
-Click **New competition** and choose how far along the test competition should be: entries open, judging day, or finished with results published. Pick the BCOE&M version to try. To try your own code, add it first with **Add version**, **Choose my folder**. The accounts and password are in **Help**, under **Test logins**.
+Click **New competition** and choose how far along the test competition should be: entries open, judging day, or finished with results published. Pick the BCOE&M version to try. To try your own code, add it first: click **Add a newer version** in that window, then **Choose my folder**. The accounts and password are in **Help**, under **Test logins**.
 
 The manager then signs in as an administrator, an entrant and a judge, opens every page it can reach, and reports crashes and database errors. It does the same after you update a test competition or try an update on a copy of one. To check again at any time, run `python manager.py check-pages NAME`. The last report is in `page-check.txt`.
 
@@ -26,16 +26,17 @@ Double-click **Test with Docker.cmd**. It creates temporary competitions with ma
 | --- | --- |
 | **Help** | Explains each button, and how to get the files an import needs. |
 | **New competition** | Creates an empty site, or a **test competition** already filled with made-up people, entries and results. |
-| **Import existing site** | Copies another BCOE&M server into a new competition. |
-| **Restore backup** | Loads a backup ZIP under a new name. |
+| **Import existing**, then **Import from another site** | Copies another BCOE&M server into a new competition. |
+| **Import existing**, then **Choose a backup ZIP** | Loads a backup ZIP under a new name. |
+| **Manage** | Opens the options below for the selected competition: Stop, Update, Undo last update, Make a copy and Delete. Right-clicking a competition does the same. |
 | **Make a copy** | Makes a separate copy of the selected competition, with email and payments off. |
 | **Start and open / Stop** | Data is kept when stopped. |
-| **Add version** | Adds a downloaded BCOE&M release, or your own changed copy, for **Update** to use. |
+| **Add a newer version** | In the **New competition** and **Update** windows. Adds a downloaded BCOE&M release, or your own changed copy. |
 | **Update** | Moves to a newer BCOE&M release, or collects PHP and MariaDB fixes on the same one. |
 | **Undo last update** | Returns to the copy kept before the last update. |
 | **Delete** | Permanently removes a competition and its earlier versions, after you type its name. Backup ZIPs are kept. |
 | **Copy to web server** | Makes the files to upload to your server, opens their folder and shows the next steps. |
-| **Back up** | Briefly pauses the site and saves a verified ZIP in `backups`. |
+| **Back up** | Under **Manage**. Briefly pauses the site and saves a verified ZIP in `backups`. |
 
 If a restore or import shows **Incomplete**, fix the cause shown in the console and run it again with the same name.
 
@@ -49,29 +50,29 @@ An update never changes the original application data:
 4. The manager checks the database version, BCOE&M's own error report, and the number of entries, accounts and payments.
 5. If everything passes, the copy takes over the same address. If anything fails, the original starts again.
 
-**Test it first:** click **Update**, then **Try on a copy first**. The manager makes the copy, updates it and opens it. Look through it, then update the real one.
+**Test it first:** click **Manage**, then **Update**, then **Try on a copy first**. The manager makes the copy, updates it and opens it. Look through it, then update the real one.
 
 **Undo has a limit.** Entries, accounts and payments added after the update are not in the earlier copy.
 
-Earlier copies stay on disk until you **Delete** the competition. `python -B manager.py list` shows them. When you are certain you no longer need one, remove just that one with `docker compose -p PROJECT-NAME down --volumes`.
+Earlier copies stay on disk until you delete the competition (**Manage**, then **Delete**). `python -B manager.py list` shows them. When you are certain you no longer need one, remove just that one with `docker compose -p PROJECT-NAME down --volumes`.
 
 ### Add a new BCOE&M version
 
-1. Click **Add version**, then **Open releases page**. Download **Source code** (zip or tar.gz) and leave it packed.
+1. Select a competition and click **Manage**, **Update**, then **Add a newer version**. Click **Open releases page**. Download **Source code** (zip or tar.gz) and leave it packed.
 2. Choose the downloaded file. The manager copies the current patches and builds it. It stops if a patch does not fit or the version needs a new setting. No competition is changed. A patch the new version already contains in full is skipped.
-3. Select a competition, click **Update**, then **Try on a copy first**.
+3. Select a competition, click **Manage**, then **Update**, then **Try on a copy first**.
 
 If a patch only partly fits, it needs adjusting by someone comfortable with patches.
 
 ### Run your own changed copy
 
-Click **Add version**, then **Choose my folder**, and pick your edited BCOE&M folder. It is added as `3.2.1-local-1`, then `-local-2` and so on. The kit's patches are applied on top, line endings changed by Git on Windows are put right, and changed PHP files are checked for mistakes. `site/config.php`, uploads, database files, keys and other private files are left out. The console lists what was left out and which files differ from the official version.
+Click **Manage**, **Update**, **Add a newer version**, then **Choose my folder**, and pick your edited BCOE&M folder. It is added as `3.2.1-local-1`, then `-local-2` and so on. The kit's patches are applied on top, line endings changed by Git on Windows are put right, and changed PHP files are checked for mistakes. `site/config.php`, uploads, database files, keys and other private files are left out. The console lists what was left out and which files differ from the official version.
 
 Imports use the newest official version, and so do new competitions unless you pick another. An official download with a version number you already have, such as a hotfix, is added as `3.2.1-build-1`.
 
 ### Change the PHP version
 
-Edit `"php": "8.3"` in `stack/releases/<version>/release.json`, then click **Update**, keep the same BCOE&M number and choose **Try on a copy first**. Change PHP and BCOE&M in separate updates, so you know which one caused a problem.
+Edit `"php": "8.3"` in `stack/releases/<version>/release.json`, then click **Manage**, then **Update**, keep the same BCOE&M number and choose **Try on a copy first**. Change PHP and BCOE&M in separate updates, so you know which one caused a problem.
 
 ## Your configuration
 
@@ -83,7 +84,7 @@ Edit `"php": "8.3"` in `stack/releases/<version>/release.json`, then click **Upd
 | Docker, per event | Uploaded documents, images and custom modules. Included in backups. |
 | The database | Preferences, PayPal and email settings, entries and accounts. |
 
-After editing `stack/config.php`, use **Update** for it to take effect. Never put a password in it: database passwords are generated and stored in Docker.
+After editing `stack/config.php`, use **Manage**, then **Update**, for it to take effect. Never put a password in it: database passwords are generated and stored in Docker.
 
 ## Import your live site
 
@@ -97,7 +98,7 @@ Do a test import first. It only reads the files you give it.
 
    Do not use `--databases`. The site pauses for writes while this runs.
 2. **Copy `live.sql`, `user_docs`, `user_images` and `mods`** to one private folder on this computer. `mods` exists only if you use custom modules.
-3. Click **Import existing site**, choose `live.sql`, then that folder, then a name.
+3. Click **Import existing**, then **Import from another site**. Choose `live.sql`, then that folder, then a name.
 4. The table prefix is detected, email and online payments are switched off, and the database is updated. Read the entry, account and payment counts in the console.
 5. Sign in with a live administrator account. Check rules pages, logos, printing and a scoresheet. Markdown is on in 3.2.1 but was off by default in 3.1.0, so check formatted text closely.
 6. Re-enter the SMTP password and any member discount password under **Admin > Preferences**. BCOE&M encrypts them with the old server's database password, so they cannot be carried across.

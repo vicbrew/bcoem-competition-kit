@@ -120,6 +120,23 @@ def https_status(domain):
     return status, days
 
 
+def outside(domain):
+    """Whether visitors can reach HTTPS here. A cloud firewall that blocks port 443 also blocks this server's own
+    call to its public address, while Caddy answers on the inside either way."""
+    if settings()["test_certificates"]:
+        return True
+    try:
+        socket.create_connection((domain, 443), timeout=8).close()
+        return True
+    except OSError:
+        return False
+
+
+FIREWALL = ("port 443 looks closed, so browsers cannot open the site. Open it in your hosting provider's firewall.\n"
+            "           Lightsail: your server > Networking > IPv4 Firewall > Add rule > HTTPS.\n"
+            "           Azure: your server > Networking > Add inbound port rule > HTTPS.")
+
+
 def go_live(name, domain):
     domain = m.valid_domain(str(domain).strip().lower())
     site = m.Site.load(name)
@@ -165,6 +182,8 @@ def go_live(name, domain):
             status, _days = https_status(domain)
             if status < 500:
                 m.say(f"\n{name} is live at {site.url}")
+                if not outside(domain):
+                    m.say("\nOne thing left: " + FIREWALL)
                 return site
             problem = f"status {status}"
         except (OSError, http.client.HTTPException) as e:
@@ -350,14 +369,21 @@ def health():
         if not ok:
             problems.append(text)
 
+    stamp = BASE / "PACKAGED"
+    if stamp.is_file():
+        m.say(f"         Software packaged {stamp.read_text(encoding='utf-8').strip()}")
     sites = public_sites()
     if not sites:
-        m.say("         No competition is public yet.")
+        waiting = [s.name for s in m.sites() if not s.pending]
+        m.say("         No competition is public yet." + (f" To put one online: competition go-live {waiting[0]} YOUR-WEB-ADDRESS"
+                                                          if waiting else " Next: competition restore NAME"))
     for s in sites:
         try:
             line(s.running(), f"{s.name}: website and database running, BCOE&M {s.release}")
             status, days = https_status(s.domain)
             line(status < 400, f"{s.url} answers with status {status}")
+            open_443 = outside(s.domain)
+            line(open_443, "port 443 open to visitors" if open_443 else f"{s.name}: {FIREWALL}")
             if days is not None:
                 line(days > 14, f"certificate valid for {days} more days")
             late = outdated(s)
@@ -394,7 +420,11 @@ def package():
     for n in names:
         p = BASE / n
         files += [p] if p.is_file() else sorted(f for f in p.rglob("*") if f.is_file())
+    stamp = time.strftime("%d %b %Y at %H:%M").lstrip("0").encode()  # shown by install and health, to tell versions apart
     with tarfile.open(dest, "w:gz") as t:
+        info = tarfile.TarInfo("competition-server/PACKAGED")
+        info.size, info.mode, info.mtime = len(stamp), 0o644, int(time.time())
+        t.addfile(info, io.BytesIO(stamp))
         for f in files:
             rel = f.relative_to(BASE)
             if "__pycache__" in rel.parts or (rel.parent == Path("stack") and f.name.endswith(".tar.gz")):
@@ -405,7 +435,7 @@ def package():
             info = tarfile.TarInfo("competition-server/" + rel.as_posix())
             info.size, info.mode, info.mtime = len(data), 0o755 if f.suffix == ".sh" else 0o644, int(f.stat().st_mtime)
             t.addfile(info, io.BytesIO(data))
-    m.say(f"Ready to upload: {dest}")
+    m.say(f"Ready to upload: {dest}\nPackaged {stamp.decode()}. The server shows this after: competition install")
     return dest
 
 
