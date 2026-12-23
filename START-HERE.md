@@ -7,15 +7,15 @@ This kit runs a homebrew competition website, [BCOE&M](https://github.com/geoffh
 ## What you need
 
 - A Windows PC with at least 8 GB of memory and 20 GB of free disk space
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/), installed and running
-- [Python 3](https://www.python.org/downloads/). Tick **Add python.exe to PATH** when installing.
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/), installed and opened once to finish its setup screens
+- [Python 3](https://www.python.org/downloads/), version 3.10 or newer. Tick **Add python.exe to PATH** when installing.
 - To go public: an Amazon Lightsail or Azure account, a web address you control, and some confidence pasting commands into a terminal
 
 ## Your first competition
 
 1. Download this kit and unzip it to a simple folder, such as `C:\competition-kit`.
-2. Start Docker Desktop and wait until it says it is running.
-3. Double-click **Manage competitions.cmd**.
+2. Double-click **Manage competitions.cmd**.
+3. If Docker Desktop is not running, the manager starts it for you. This can take a minute or two.
 4. Click **New competition** and give it a short name, such as `winter-open-2027`. The first one takes several minutes.
 5. Your browser opens the setup screens. Work through them all. Setup is only possible on your own computer, never on the public server.
 6. Want to see one already in full swing? Click **New competition** again and choose a test competition. It comes with made-up people, entries and results. The sign-in details are in **Help**, under **Test logins**.

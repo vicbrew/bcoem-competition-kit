@@ -121,8 +121,46 @@ def dock(*args, **kwargs):
     return subprocess.run(["docker", "--context", context, *args], cwd=STACK, check=True, **kwargs)
 
 
-def ready():
-    dock("info", "--format", "{{.ServerVersion}}", stdout=subprocess.DEVNULL, timeout=25)
+class DockerMissing(RuntimeError):
+    """Docker is not installed."""
+
+
+def docker_installed():
+    return bool(shutil.which("docker"))
+
+
+def docker_running():
+    """True if Docker answers. Its own error text is hidden, because it means little to most people."""
+    try:
+        dock("info", "--format", "{{.ServerVersion}}", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=25)
+        return True
+    except (subprocess.SubprocessError, OSError):
+        return False
+
+
+def ready(wait=180):
+    """Make sure Docker is running. On Windows, start Docker Desktop if it is not, and wait for it."""
+    if docker_running():
+        return
+    if not docker_installed():
+        raise DockerMissing("Docker is not installed on this computer. This manager needs it to run competitions.\n\n"
+                            "Install Docker Desktop, which is a free download. Then open it once, finish its setup screens, "
+                            "close this manager and open it again.")
+    if os.name != "nt":
+        raise RuntimeError("Docker is not running, or this account may not use it. On a server, try: sudo systemctl start docker")
+    desktop = Path(shutil.which("docker")).resolve().parents[2] / "Docker Desktop.exe"
+    if desktop.is_file():
+        say("Docker Desktop is not running. Starting it now. This can take a minute or two.")
+        os.startfile(desktop)
+        end = time.monotonic() + wait
+        while time.monotonic() < end:
+            time.sleep(3)
+            if docker_running():
+                say("Docker Desktop is running.")
+                return
+    raise RuntimeError("Docker Desktop is not running, and it did not start by itself.\n\n"
+                       "Open Docker Desktop from the Start menu and finish any setup screens it shows. "
+                       "When it says it is running, try again. Nothing was changed.")
 
 
 def check_space():

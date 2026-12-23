@@ -143,7 +143,7 @@ You do not need to learn Docker. This manager gives it the instructions.
 - Come back here and click Refresh.
 
 # Each time
-Open Docker Desktop before using this manager.
+The manager starts Docker Desktop for you if it is not already running.
 
 # Take care
 Your competitions are stored inside Docker. In Docker Desktop, do not delete containers or volumes whose names start with bcoem, and do not use its reset or clean up options. Use Back up here to keep a copy outside Docker."""),
@@ -226,8 +226,8 @@ Entries, accounts and payments added since the update are not in that copy. Usin
     ("Start, stop and problems", """# Start and stop
 Start and open runs the selected competition and opens it in your browser. Stop closes it. Your data is kept.
 
-# Docker status unavailable
-Open Docker Desktop, wait until it says it is running, then click Refresh.
+# Docker Desktop is not running
+The manager starts it for you when you use a competition. If that does not work, open Docker Desktop from the Start menu, wait until it says it is running, then try again.
 
 # Incomplete, run it again
 An import or restore did not finish. Fix the problem shown, then do the same import or restore again with the same name.

@@ -2,7 +2,7 @@
 
 **New here? Read [START-HERE.md](START-HERE.md) first.** This page is the full reference for the manager.
 
-Each competition has its own database, uploads, passwords and address. Double-click **Manage competitions.cmd** to use the manager. Start Docker Desktop (Linux containers) first. You also need Python 3 with Tk.
+Each competition has its own database, uploads, passwords and address. Double-click **Manage competitions.cmd** to use the manager. It needs Docker Desktop, which it starts for you, and Python 3.10 or newer with Tk.
 
 **To put a competition on the internet, follow [SERVER-GUIDE.md](SERVER-GUIDE.md).** On this computer, the manager is for setting up and testing only: it uses plain HTTP on 127.0.0.1. Backups made here are not encrypted, and contain personal data once you import a real site.
 

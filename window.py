@@ -3,6 +3,7 @@ import os
 import queue
 import subprocess
 import threading
+import time
 import tkinter as tk
 from pathlib import Path
 from tkinter import ttk, filedialog, messagebox, simpledialog
@@ -54,12 +55,36 @@ def show(m):
                      text="Nothing on tap yet.\nCreate your first competition, or import one you already run. New to this? Click Help.", justify="center")
     actions = tk.Frame(root, bg=bg)
     actions.grid(row=3, column=0, sticky="ew", padx=26, pady=14)
-    status = tk.StringVar(value="Use test data here. Docker Desktop must be running.")
+    status = tk.StringVar(value="Looking for Docker Desktop...")
     tk.Label(root, textvariable=status, font=(family, 10), bg=bg, fg=quiet, anchor="w",
-             justify="left", wraplength=700).grid(row=4, column=0, sticky="ew", padx=26, pady=(0, 20))
+             justify="left", wraplength=640).grid(row=4, column=0, sticky="ew", padx=26, pady=(0, 20))
+    style.configure("Horizontal.TProgressbar", background=beer.STRAW, troughcolor=beer.GRAIN, borderwidth=0)
+    waiting = tk.Frame(root, bg=bg)  # shown only while something is running
+    clock = tk.StringVar()
+    tk.Label(waiting, textvariable=clock, font=(family, 10), bg=bg, fg=quiet).pack(side="right", padx=(10, 0))
+    progress = ttk.Progressbar(waiting, mode="indeterminate", length=170)
+    progress.pack(side="right")
     widgets, row_actions = [], []
-    busy = False
+    busy, message = False, ""
     events = queue.Queue()
+
+    def working(on):
+        """Show that something is happening, and for how long."""
+        top.work(on)
+        if not on:
+            progress.stop()
+            waiting.grid_forget()
+            return
+        waiting.grid(row=4, column=0, sticky="e", padx=26, pady=(0, 20))
+        progress.start(15)
+        began = time.monotonic()
+
+        def tick():
+            if busy:
+                seconds = int(time.monotonic() - began)
+                clock.set(f"{seconds // 60}:{seconds % 60:02}")
+                root.after(500, tick)
+        tick()
 
     def button(frame, text, fn, primary=False, side="left"):
         widget = tk.Button(frame, text=text, command=fn, font=(family, 10, "bold"),
@@ -95,18 +120,26 @@ def show(m):
         try:
             result = None
             if action != "refresh":
+                if m.docker_installed() and not m.docker_running():
+                    events.put(("note", "Starting Docker Desktop first. This can take a minute or two."))
+                    m.ready()
+                    events.put(("note", None))
                 result = m.run(action, name, archive, **options)
             events.put(("done", action, name, result))
             if action in ("new", "update", "try-update") and result.tables() and m.is_test(result):
                 events.put(("checking", result.name))
                 events.put(("checked", result.name, m.testdata().check_pages(result)))
+        except m.DockerMissing as exc:
+            events.put(("missing", str(exc)))
         except Exception as exc:
             events.put(("failure", str(exc)))
         try:
             ss = m.sites()
+            if not ss and not m.docker_running():
+                events.put(("offline",))
             if ss:
                 data = m.dock("ps", "--filter", "label=com.docker.compose.project", "--format", '{{.Label "com.docker.compose.project"}}|{{.Label "com.docker.compose.service"}}|{{.Status}}',
-                              stdout=subprocess.PIPE, timeout=12).stdout.decode(errors="replace")
+                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=12).stdout.decode(errors="replace")
                 for s in ss:
                     if s.pending:
                         continue
@@ -126,20 +159,29 @@ def show(m):
             msg = events.get()
             if msg[0] == "idle":
                 busy = False
-                top.work(False)
+                working(False)
                 enable()
             elif msg[0] == "state":
                 if grid.exists(msg[1]):
                     grid.set(msg[1], "state", msg[2])
                     grid.item(msg[1], image={"Ready": full, "Stopped": dry}.get(msg[2], half))
+            elif msg[0] == "note":
+                status.set(msg[1] or message)
             elif msg[0] == "checking":
                 status.set(f"{msg[1]} is ready. Now opening its pages to look for errors. This can take a few minutes.")
             elif msg[0] == "checked":
                 status.set(f"Finished checking {msg[1]}. The sign-in details are under Test logins in Help.")
                 show_page("Page check", msg[2])
             elif msg[0] == "offline":
-                status.set("Docker status unavailable. Start Docker Desktop and click Refresh.")
+                status.set("Docker Desktop is not running. It will start by itself when you use a competition." if m.docker_installed()
+                           else "Docker Desktop is not installed yet. Click Help, then New to Docker?")
+            elif msg[0] == "missing":
+                working(False)
+                refresh(selection())
+                if messagebox.askyesno("Docker Desktop is needed", msg[1] + "\n\nOpen the download page now?", parent=root):
+                    webbrowser.open("https://www.docker.com/products/docker-desktop/")
             elif msg[0] == "failure":
+                working(False)
                 refresh(selection())
                 status.set("Check the launch window for details. Existing competitions are retained.")
                 messagebox.showerror("Could not complete the request", msg[1], parent=root)
@@ -551,7 +593,7 @@ def show(m):
         return answer
 
     def act(action):
-        nonlocal busy
+        nonlocal busy, message
         if busy:
             return
         name = selection()
@@ -622,7 +664,7 @@ def show(m):
                 "Entries, accounts and payments added since then will not be in that copy.", parent=root):
             return
         busy = True
-        top.work(True)
+        working(True)
         enable()
         status.set({"delete": "Deleting the selected competition. Keep this window open.",
                     "copy": "Making a separate copy. Keep this window open.",
@@ -636,6 +678,7 @@ def show(m):
                     "restore":"Verifying the archive and restoring a new competition.",
                     "backup":"Backing up the selected competition. Keep this window open.",
                     "refresh":"Checking Docker Desktop…", "stop":"Stopping the selected competition…"}.get(action, "Starting the site and checking the homepage…"))
+        message = status.get()
         threading.Thread(target=perform, args=(action, name, archive, options), daemon=False).start()
 
     button(bar, "+ New competition", lambda: act("new"), True)
