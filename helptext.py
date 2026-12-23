@@ -25,7 +25,7 @@ def server_pages():
 
 
 def next_steps(name, backup):
-    """What to do with the files Put online has just made. backup is None when only the software is updated."""
+    """What to do with the files Copy to web server has just made. backup is None when only the software is updated."""
     upload = f"""# 1. Upload
 From the folder that has just opened, upload {"these files" if backup else "this file"} to /home/ubuntu on your server:
 - competition-server.tar.gz (the software)
@@ -46,7 +46,7 @@ $ competition update {name}
 
 Visitors see a "Back shortly" page while it is backed up, updated and checked. If a check fails, it comes back as it was."""
     return upload + f"""
-No server yet? See Put it online in Help, step 1.
+No server yet? See Copy it to a web server in Help, step 1.
 
 # 2. Set up the server, once
 Open a terminal on the server and run these one at a time:
@@ -61,7 +61,7 @@ This takes several minutes.
 $ competition restore {name} {backup}
 
 # 4. Go live on a test address
-Change the dots in your server's IP address to hyphens and add .sslip.io, or use your own web address if it already points to the server. Replace the example address below:
+Find your server's public IP address on your hosting provider's page. The one in the terminal's prompt is private and will not work. Change the dots to hyphens and add .sslip.io, or use your own web address if it already points to the server. Replace the example address below:
 
 $ competition go-live {name} 203-0-113-10.sslip.io
 
@@ -76,7 +76,7 @@ IMPORT = """# What you need
 1. The database export (required). One file ending in .sql or .sql.gz. It holds the entries, accounts, payments, rules, styles and settings.
 2. The uploaded files (recommended). These are folders inside your existing website, next to its index.php file: user_images (logos) and user_docs (scoresheets and documents). If you use custom modules, include the mods folder as well.
 
-Together they make a working copy on this computer. When you are happy with it, you can upload that copy to a hosting server. See Put it online.
+Together they make a working copy on this computer. When you are happy with it, you can upload that copy to a hosting server. See Copy it to a web server.
 
 You do not need the rest of the old website. BCOE&M itself is already in this kit.
 
@@ -128,7 +128,7 @@ TOPICS = [
 # How it works
 - Set up or import your competition on this computer.
 - Try it out. Nobody else can see it, and nothing you do here changes your public website.
-- When you are happy with it, upload it to a hosting server so entrants can use it. See Put it online.
+- When you are happy with it, upload it to a hosting server so entrants can use it. See Copy it to a web server.
 
 # Before you begin
 Docker Desktop must be installed and running. See New to Docker? if you have not used it. The first build needs the internet and can take several minutes."""),
@@ -215,7 +215,7 @@ Update to the version you already have to collect PHP and database fixes.
 
 # Update a competition that is on a server
 - Click Add version, then Update, then Try on a copy first.
-- Click Put online, then Update the software on my server. It makes the file to upload and shows what to do next.
+- Click Copy to web server, then Update the software on my server. It makes the file to upload and shows what to do next.
 
 Avoid updating in the week before judging."""),
     ("Undo last update", """# What it does
@@ -225,6 +225,9 @@ Returns the selected competition to the copy kept before its last update.
 Entries, accounts and payments added since the update are not in that copy. Using Undo again takes you back to the updated one."""),
     ("Start, stop and problems", """# Start and stop
 Start and open runs the selected competition and opens it in your browser. Stop closes it. Your data is kept.
+
+# Setup not finished
+BCOE&M's setup screens were not all completed. Click Start and open to carry on where you left off. If the browser says you are not allowed to see the page, sign in with the administrator account you made in the first step, then click Start and open again.
 
 # Docker Desktop is not running
 The manager starts it for you when you use a competition. If that does not work, open Docker Desktop from the Start menu, wait until it says it is running, then try again.

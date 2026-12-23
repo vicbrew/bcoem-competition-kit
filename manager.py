@@ -16,6 +16,7 @@ import sys
 import tarfile
 import tempfile
 import time
+import urllib.parse
 import urllib.request
 import zipfile
 
@@ -45,8 +46,34 @@ LINT_MODULES = "find mods -type f -name '*.php' -exec php -l {} \\;"
 KEY_TABLES = (("brewing", "entries"), ("users", "accounts"), ("payments", "payments"))
 
 
+LISTENER = None  # the window sets this to a function(line, said), to show what is happening
+
+
 def say(text):
     print(text, flush=True)
+    if LISTENER:
+        for line in text.strip("\n").splitlines():
+            LISTENER(line, True)
+
+
+class DockerFailed(subprocess.CalledProcessError):
+    def __str__(self):
+        return "Docker could not finish a step. Its last messages were:\n\n" + self.output
+
+
+def follow(command, **kwargs):
+    """Run a command, passing each line of its output to the console and to the window."""
+    last = []
+    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **kwargs) as p:
+        for raw in p.stdout:
+            line = raw.decode("utf-8", "replace").rstrip()
+            print(line.encode(sys.stdout.encoding or "utf-8", "replace").decode(sys.stdout.encoding or "utf-8"), flush=True)
+            LISTENER(line, False)
+            if line.strip():
+                last = last[-7:] + [line[:200]]
+    if p.returncode:
+        raise DockerFailed(p.returncode, command, output="\n".join(last))
+    return subprocess.CompletedProcess(command, 0)
 
 
 def valid_name(name):
@@ -118,7 +145,10 @@ def port_available(port):
 
 def dock(*args, **kwargs):
     context = "desktop-linux" if os.name == "nt" else "default"
-    return subprocess.run(["docker", "--context", context, *args], cwd=STACK, check=True, **kwargs)
+    command = ["docker", "--context", context, *args]
+    if LISTENER and not {"stdout", "stderr", "input", "timeout"} & set(kwargs):
+        return follow(command, cwd=STACK, **kwargs)
+    return subprocess.run(command, cwd=STACK, check=True, **kwargs)
 
 
 class DockerMissing(RuntimeError):
@@ -558,6 +588,20 @@ class Site:
         report = self.sql(f"SELECT IFNULL(update_summary,'') FROM {table} WHERE id=1;") if has == "1" else ""
         return out[0], out[1] == "1", report
 
+    def set_up(self):
+        """Have BCOE&M's setup screens been finished?"""
+        return bool(self.tables()) and self.state()[1]
+
+    def front_page(self):
+        """Where to open it. BCOE&M shows the home page even when its setup is unfinished, so go to the next setup screen."""
+        if not self.tables() or self.state()[1]:
+            return self.url
+        done = int(self.sql(f"SELECT IFNULL(setup_last_step,0) FROM `{self.prefix}bcoem_sys` WHERE id=1;") or 0)
+        page = f"{self.url}setup.php?section=step{min(done + 1, 8)}"
+        if done == 1:  # this screen needs to know whose details to ask for
+            page += "&go=" + urllib.parse.quote(self.sql(f"SELECT user_name FROM `{self.prefix}users` ORDER BY id LIMIT 1;"))
+        return page + "&msg=100"
+
     def key_counts(self, rows=None):
         rows = self.rows() if rows is None else rows
         return {label: rows[self.prefix + t] for t, label in KEY_TABLES if self.prefix + t in rows}
@@ -925,6 +969,9 @@ def put_online(name, first=True):
     if first and not site.running():
         site.start()
     if first:
+        if not site.set_up():
+            raise ValueError(f"{name} has not been set up yet, so it cannot go online.\n\nClick Start and open, work through all "
+                             "the setup screens in your browser, then click Copy to web server again. No files were made.")
         refuse_test(site)
     package = server().package()
     for old in package.parent.glob("*.zip"):  # second names for files that are still in backups

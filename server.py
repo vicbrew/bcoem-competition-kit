@@ -3,6 +3,7 @@
 manager.py loads this module and sets m to itself."""
 import getpass
 import http.client
+import ipaddress
 import io
 import json
 import os
@@ -127,17 +128,25 @@ def go_live(name, domain):
     taken = next((s.name for s in m.sites() if s.domain == domain and s.name != name), None)
     if taken:
         raise ValueError(f"{domain} belongs to {taken}. Run take-down {taken} first.")
-    m.refuse_test(site)
     if not settings()["test_certificates"]:
         try:
             found = sorted({a[4][0] for a in socket.getaddrinfo(domain, 443, type=socket.SOCK_STREAM)})
         except OSError:
             raise ValueError(f"{domain} does not point anywhere yet. Add a DNS A record with this server's public IP, "
                              "wait a few minutes and try again. Nothing was changed.") from None
+        private = [a for a in found if not ipaddress.ip_address(a).is_global]
+        if private:
+            raise ValueError(f"{domain} points to {private[0]}, which visitors cannot reach. Use the server's public IP address. "
+                             "It is on your hosting provider's page for this server, and is not the one in this terminal's "
+                             "prompt. Nothing was changed.")
         m.say(f"{domain} points to {', '.join(found)}. This must be this server's public IP address.")
     site.start()
-    if not site.tables() or not site.state()[1]:
-        raise ValueError("Finish this competition's setup screens on your own computer first, then restore its backup here.")
+    if not site.set_up():
+        raise ValueError(f"{name} was uploaded before its setup screens were finished, so it cannot go live.\n"
+                         "1. On your own computer, click Start and open and finish the setup screens.\n"
+                         f"2. Here, remove this empty copy: competition delete {name}\n"
+                         "3. Click Copy to web server again, upload the new backup ZIP, then restore it and go live as before.")
+    m.refuse_test(site)
     before, site.domain = site.domain, domain
     site.save()
     try:

@@ -25,9 +25,9 @@ Already running BCOE&M somewhere? Use **Import existing site** instead. See [REA
 
 ## Put it on the internet
 
-In the manager, select your competition and click **Put online**. The full steps are under **Help**, and in [SERVER-GUIDE.md](SERVER-GUIDE.md). Use one small server per competition. The Lightsail plan with 1 GB of memory suits about 100 entrants.
+In the manager, select your competition and click **Copy to web server**. The full steps are under **Help**, and in [SERVER-GUIDE.md](SERVER-GUIDE.md). Use one small server per competition. The Lightsail plan with 1 GB of memory suits about 100 entrants.
 
-The server's clock is set to Melbourne time. Elsewhere, change `Australia/Melbourne` in `server/setup.sh` and `stack/app.ini` before you click **Put online**.
+The server's clock is set to Melbourne time. Elsewhere, change `Australia/Melbourne` in `server/setup.sh` and `stack/app.ini` before you click **Copy to web server**.
 
 ## Keep private
 

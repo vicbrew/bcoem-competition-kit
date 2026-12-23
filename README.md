@@ -34,7 +34,7 @@ Double-click **Test with Docker.cmd**. It creates temporary competitions with ma
 | **Update** | Moves to a newer BCOE&M release, or collects PHP and MariaDB fixes on the same one. |
 | **Undo last update** | Returns to the copy kept before the last update. |
 | **Delete** | Permanently removes a competition and its earlier versions, after you type its name. Backup ZIPs are kept. |
-| **Put online** | Makes the files to upload to your server, opens their folder and shows the next steps. |
+| **Copy to web server** | Makes the files to upload to your server, opens their folder and shows the next steps. |
 | **Back up** | Briefly pauses the site and saves a verified ZIP in `backups`. |
 
 If a restore or import shows **Incomplete**, fix the cause shown in the console and run it again with the same name.

@@ -3,7 +3,6 @@ import os
 import queue
 import subprocess
 import threading
-import time
 import tkinter as tk
 from pathlib import Path
 from tkinter import ttk, filedialog, messagebox, simpledialog
@@ -14,6 +13,7 @@ def show(m):
     m.testdata()  # the Test logins help page needs it
     import beer
     import helptext
+    import progress
 
     root = tk.Tk()
     root.title("BCOE&M  |  Local competitions")
@@ -56,35 +56,36 @@ def show(m):
     actions = tk.Frame(root, bg=bg)
     actions.grid(row=3, column=0, sticky="ew", padx=26, pady=14)
     status = tk.StringVar(value="Looking for Docker Desktop...")
-    tk.Label(root, textvariable=status, font=(family, 10), bg=bg, fg=quiet, anchor="w",
-             justify="left", wraplength=640).grid(row=4, column=0, sticky="ew", padx=26, pady=(0, 20))
-    style.configure("Horizontal.TProgressbar", background=beer.STRAW, troughcolor=beer.GRAIN, borderwidth=0)
-    waiting = tk.Frame(root, bg=bg)  # shown only while something is running
-    clock = tk.StringVar()
-    tk.Label(waiting, textvariable=clock, font=(family, 10), bg=bg, fg=quiet).pack(side="right", padx=(10, 0))
-    progress = ttk.Progressbar(waiting, mode="indeterminate", length=170)
-    progress.pack(side="right")
+    foot = tk.Frame(root, bg=bg)
+    foot.grid(row=4, column=0, sticky="ew", padx=26, pady=(0, 18))
+    foot.columnconfigure(0, weight=1)
+    tk.Label(foot, textvariable=status, font=(family, 10), bg=bg, fg=quiet, anchor="w", justify="left", wraplength=500
+             ).grid(row=0, column=0, sticky="ew")
+    panel = progress.Panel(holder, family)
+    details = tk.Button(foot, text="What happened?", font=(family, 9, "bold"), borderwidth=0, padx=10, pady=4, cursor="hand2",
+                        bg=beer.GRAIN, fg=ink, activebackground=beer.GLOW,
+                        command=lambda: show_page("What happened", "\n".join(panel.lines)))
     widgets, row_actions = [], []
     busy, message = False, ""
     events = queue.Queue()
 
-    def working(on):
-        """Show that something is happening, and for how long."""
-        top.work(on)
-        if not on:
-            progress.stop()
-            waiting.grid_forget()
-            return
-        waiting.grid(row=4, column=0, sticky="e", padx=26, pady=(0, 20))
-        progress.start(15)
-        began = time.monotonic()
+    def working(title):
+        """Cover the list with the progress panel, or take it away if title is empty."""
+        top.work(bool(title))
+        if title:
+            details.grid_forget()
+            panel.start(title, "Getting ready")
+        elif panel.on:
+            panel.stop()
+            if panel.lines:
+                details.grid(row=0, column=1, padx=(10, 0))
 
-        def tick():
-            if busy:
-                seconds = int(time.monotonic() - began)
-                clock.set(f"{seconds // 60}:{seconds % 60:02}")
-                root.after(500, tick)
-        tick()
+    def hear(line, said):
+        """Called from the working thread with each line of output."""
+        detail = line.startswith((" ", "WARNING", "NOTE", "Re-enter", "Found", "Email and"))
+        events.put(("line", line, line if said and not detail else progress.plain(line)))
+
+    m.LISTENER = hear
 
     def button(frame, text, fn, primary=False, side="left"):
         widget = tk.Button(frame, text=text, command=fn, font=(family, 10, "bold"),
@@ -125,7 +126,8 @@ def show(m):
                     m.ready()
                     events.put(("note", None))
                 result = m.run(action, name, archive, **options)
-            events.put(("done", action, name, result))
+            page = result.front_page() if action in ("start", "new", "import", "restore", "update", "try-update", "copy", "rollback") else None
+            events.put(("done", action, name, result, page))
             if action in ("new", "update", "try-update") and result.tables() and m.is_test(result):
                 events.put(("checking", result.name))
                 events.put(("checked", result.name, m.testdata().check_pages(result)))
@@ -148,6 +150,8 @@ def show(m):
                     state = "Stopped"
                     if active:
                         state = "Ready" if len(active) == 2 and all("(healthy)" in val for val in active.values()) else "Starting / check logs"
+                    if state == "Ready" and not s.set_up():
+                        state = "Setup not finished"
                     events.put(("state", s.name, state))
         except Exception:
             events.put(("offline",))
@@ -159,7 +163,7 @@ def show(m):
             msg = events.get()
             if msg[0] == "idle":
                 busy = False
-                working(False)
+                working("")
                 enable()
             elif msg[0] == "state":
                 if grid.exists(msg[1]):
@@ -167,7 +171,12 @@ def show(m):
                     grid.item(msg[1], image={"Ready": full, "Stopped": dry}.get(msg[2], half))
             elif msg[0] == "note":
                 status.set(msg[1] or message)
+                panel.step.set("Starting Docker Desktop" if msg[1] else "Getting ready")
+            elif msg[0] == "line":
+                panel.hear(msg[1], msg[2])
             elif msg[0] == "checking":
+                panel.title.set(f"Checking {msg[1]}")
+                panel.step.set("Opening its pages to look for errors")
                 status.set(f"{msg[1]} is ready. Now opening its pages to look for errors. This can take a few minutes.")
             elif msg[0] == "checked":
                 status.set(f"Finished checking {msg[1]}. The sign-in details are under Test logins in Help.")
@@ -176,17 +185,17 @@ def show(m):
                 status.set("Docker Desktop is not running. It will start by itself when you use a competition." if m.docker_installed()
                            else "Docker Desktop is not installed yet. Click Help, then New to Docker?")
             elif msg[0] == "missing":
-                working(False)
+                working("")
                 refresh(selection())
                 if messagebox.askyesno("Docker Desktop is needed", msg[1] + "\n\nOpen the download page now?", parent=root):
                     webbrowser.open("https://www.docker.com/products/docker-desktop/")
             elif msg[0] == "failure":
-                working(False)
+                working("")
                 refresh(selection())
                 status.set("Check the launch window for details. Existing competitions are retained.")
                 messagebox.showerror("Could not complete the request", msg[1], parent=root)
             else:
-                _, action, name, result = msg
+                _, action, name, result, page = msg
                 refresh(result.name if action in ("try-update", "copy") else name)
                 if action == "backup":
                     status.set(f"Backup saved in backups/{result.name}. Keep a private copy off this computer.")
@@ -204,8 +213,13 @@ def show(m):
                 elif action == "refresh":
                     status.set("Ready when you are. Use made-up data while testing.")
                 elif result:
-                    status.set(f"{result.name} is ready at {result.url}")
-                    webbrowser.open(result.url)
+                    status.set(f"{result.name} is ready at {result.url}" if "setup.php" not in page else
+                               f"{result.name} is running. Finish its setup screens in your browser. They open where you left off.")
+                    webbrowser.open(page)
+                    if "section=step" in page and "section=step1&" not in page:
+                        messagebox.showinfo("Setup is not finished", "Your browser is opening the next setup screen.\n\nIf it says you "
+                            "are not allowed to see that page, sign in with the administrator account you made in the first step. "
+                            "Then come back here and click Start and open again.", parent=root)
         root.after(180, process)
 
     def check_name(name, action):
@@ -357,7 +371,7 @@ def show(m):
     def online_form(name):
         """Returns {'first': bool} or None."""
         answer = None
-        win, words = form("Put online")
+        win, words = form("Copy to web server")
 
         def go(first):
             nonlocal answer
@@ -376,7 +390,7 @@ def show(m):
         push(win, "Update the software on my server", lambda: go(False)).grid(sticky="w")
         foot = tk.Frame(win, bg=bg)
         foot.grid(sticky="ew", pady=(18, 0))
-        push(foot, "Help", lambda: show_help(topic("Put it online"), win)).pack(side="left")
+        push(foot, "Help", lambda: show_help(topic("Copy it to a web server"), win)).pack(side="left")
         push(foot, "Cancel", win.destroy).pack(side="right")
         win.grab_set()
         root.wait_window(win)
@@ -664,7 +678,13 @@ def show(m):
                 "Entries, accounts and payments added since then will not be in that copy.", parent=root):
             return
         busy = True
-        working(True)
+        if action == "refresh":
+            top.work(True)
+        else:
+            working({"new": "Brewing {}", "update": "Updating {}", "try-update": "Trying an update on a copy of {}", "copy": "Copying {}",
+                     "import": "Importing {}", "restore": "Restoring {}", "backup": "Backing up {}", "rollback": "Undoing the last update of {}",
+                     "delete": "Deleting {}", "stop": "Stopping {}", "put-online": "Getting {} ready to upload",
+                     "add-release": "Adding a BCOE&M version"}.get(action, "Starting {}").format(name))
         enable()
         status.set({"delete": "Deleting the selected competition. Keep this window open.",
                     "copy": "Making a separate copy. Keep this window open.",
@@ -694,8 +714,13 @@ def show(m):
     button(actions, "Undo last update", lambda: act("rollback"))
     button(actions, "Make a copy", lambda: act("copy"))
     button(actions, "Delete", lambda: act("delete"))
-    button(actions, "Put online", lambda: act("put-online"), side="right")
     button(actions, "Back up", lambda: act("backup"), side="right")
+    online = tk.Button(foot, text="Copy to web server  \u2192", command=lambda: act("put-online"), font=(family, 12, "bold"),
+                       bg="#de8e1c", fg=ink, borderwidth=0, padx=22, pady=9, cursor="hand2", activebackground=beer.GLOW,
+                       disabledforeground="#a8752f")  # the step people look for, so it stands apart
+    online.grid(row=0, column=2, padx=(12, 0))
+    widgets.append(online)
+    row_actions.append(online)
     grid.bind("<<TreeviewSelect>>", enable)
     grid.bind("<Double-1>", lambda e: act("start") if grid.identify_row(e.y) else None)
     root.protocol("WM_DELETE_WINDOW", lambda: status.set("Wait for the current operation to finish before closing.") if busy else root.destroy())

@@ -2,7 +2,7 @@
 
 These steps are also in the manager, under **Help**. They work with any provider that gives you a small Ubuntu Linux server. The names used by Amazon Lightsail and Azure are given where they help.
 
-## Put it online
+## Copy it to a web server
 
 You need about an hour, a hosting account, a password manager, and FileZilla or a similar program for uploading files. Ordinary shared web hosting usually cannot run Docker, so you need a small server of your own. Use one server per competition.
 
@@ -20,7 +20,7 @@ On Azure, choose a **Virtual machine** with Ubuntu Server 24.04 LTS or a newer L
 
 ### 2. Make the files to upload
 
-In the manager, select your competition and click **Put online**, then **First time on this server**. It makes two files, opens the folder that holds them, and shows the commands below with your own names filled in.
+In the manager, select your competition and click **Copy to web server**, then **First time on this server**. It makes two files, opens the folder that holds them, and shows the commands below with your own names filled in.
 
 - `competition-server.tar.gz` is the software. It holds no entrant data or passwords.
 - The ZIP is your competition. It contains personal data, so keep it private.
@@ -58,7 +58,7 @@ competition restore NAME BACKUP.zip
 
 ### 6. Go live on a test address
 
-You can test without a domain. Take the server's IP address, change the dots to hyphens and add `.sslip.io`. For example, 203.0.113.10 becomes `203-0-113-10.sslip.io`.
+You can test without a domain. Take the server's public IP address from your hosting provider's page, change the dots to hyphens and add `.sslip.io`. For example, 203.0.113.10 becomes `203-0-113-10.sslip.io`. Do not use the address in the terminal's prompt. That one is private.
 
 To use your own domain instead, add an **A record**, such as test.example.com, with the server's IP address. If that name has an AAAA record, remove it unless it is this server's IPv6 address.
 
@@ -234,7 +234,7 @@ Undoing an update also brings back the old PHP, without the fix.
 ### Move to a new BCOE&M version
 
 1. On your computer, click **Add version**, then select your competition and click **Update** and **Try on a copy first**. The manager makes the copy for you.
-2. Click **Put online**, then **Update the software on my server**. Upload the file it makes, as you did the first time.
+2. Click **Copy to web server**, then **Update the software on my server**. Upload the file it makes, as you did the first time.
 3. On the server, install it. Competitions and backups are not touched.
 
 ```sh
@@ -253,7 +253,7 @@ Each update keeps the earlier copy, so disk use grows. `README.md` explains how 
 
 Practise this once before entries open.
 
-1. Create a new server, upload the software and set it up, as in **Put it online**, steps 1 to 4.
+1. Create a new server, upload the software and set it up, as in **Copy it to a web server**, steps 1 to 4.
 2. Connect the same storage. Paste your saved backup password when asked.
 
 ```sh
