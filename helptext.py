@@ -238,4 +238,16 @@ An import or restore did not finish. Fix the problem shown, then do the same imp
 # Could not complete the request
 Read the black window that opened with this manager. The last few lines say what went wrong. Your existing competitions are kept."""),
     *server_pages(),
+    ("About", """# BCOE&M
+The competition website is BCOE&M, Brew Competition Online Entry and Management, by Geoff Humphrey and contributors. It is free, open-source software that competitions around the world have used since 2009. Entries, judging, scoring and results are all their work.
+
+Its home page and documentation are at brewingcompetitions.com.
+
+# This kit
+The kit is a small helper around BCOE&M. It packages it so you can try it on this computer, test new versions on a copy, and move a competition to a server.
+
+It is not an official BCOE&M release. Please send questions and problems with the kit to the people you got it from, not to the BCOE&M project.
+
+# Licence
+BCOE&M is shared under the GNU General Public License version 3, and so is this kit, with no warranty. See LICENSE and START-HERE.md in the kit folder."""),
 ]

@@ -1,4 +1,4 @@
-# BCOE&M competition kit
+# Competition kit for BCOE&M
 
 **New here? Read [START-HERE.md](START-HERE.md) first.** This page is the full reference for the manager.
 
@@ -140,8 +140,6 @@ To move to another computer, copy this whole folder except `competitions`, then 
 
 Updates, imports and restores need spare disk space for another copy. The manager refuses below 3 GB free and warns below 10 GB.
 
-## Scoresheet privacy
-
-BCOE&M 3.2.1 lets any signed-in entrant download another entrant's uploaded scoresheet, either by guessing its number or by altering a link. `11-scoresheets.patch` limits entrants to their own, after release. Competitions created before this patch need **Update** to receive it.
+## Source
 
 The application derives from [BCOE&M 3.2.1](https://github.com/geoffhumphrey/brewcompetitiononlineentry/tree/9990ab860187770535269659f7499d1a74f23bba) under the GPL, with patches for PHPMailer, jQuery, DataTables, js-cookie, Marked with DOMPurify, and reveal.js.

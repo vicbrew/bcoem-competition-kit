@@ -16,7 +16,7 @@ def show(m):
     import progress
 
     root = tk.Tk()
-    root.title("BCOE&M  |  Local competitions")
+    root.title("Competition kit for BCOE&M")
     root.geometry("980x525")
     root.minsize(930, 460)
     bg, ink, hop, quiet = beer.FOAM, beer.MALT, beer.HOP, beer.TOAST

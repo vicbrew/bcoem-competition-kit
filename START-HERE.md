@@ -1,6 +1,6 @@
 # Start here
 
-This kit runs a homebrew competition website, [BCOE&M](https://github.com/geoffhumphrey/brewcompetitiononlineentry) 3.2.1. You set up and test on your own computer, then move the site to a small cloud server.
+This kit is a small helper for [BCOE&M](https://github.com/geoffhumphrey/brewcompetitiononlineentry), the free, open-source competition website by Geoff Humphrey and contributors. It packages BCOE&M 3.2.1 so that you set up and test on your own computer, then move the site to a small cloud server.
 
 **Just want to look around?** Do steps 1 to 3 below, then click **New competition** and choose a test competition. It comes filled with made-up people, entries and judges. The sign-in details are in **Help**, under **Test logins**.
 
