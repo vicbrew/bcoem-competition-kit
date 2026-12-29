@@ -193,7 +193,7 @@ To look at old data, or to check that a backup works. Email and payments stay as
     ("Update", """# When a new BCOE&M version comes out
 - Select your competition and click Manage, then Update, then Add a newer version. It has a button to open the releases page, where you download Source code (zip or tar.gz). Do not unpack it.
 - Choose the downloaded file. The manager adds this kit's fixes and checks that it builds.
-- Click Manage, then Update, again.
+- The Update window opens again with the new version selected. Your competition has not changed yet.
 - Click Try on a copy first. The manager makes the copy, updates it and opens it. Its name ends in -try. Look through it.
 - If it looks right, select your original competition, click Manage and Update again, and choose Update now.
 
@@ -204,7 +204,8 @@ If a version cannot be added, it is not used and no competition changes. The kit
 # Use your own changed copy of BCOE&M
 - Edit your BCOE&M folder as usual.
 - Click Manage, then Update, then Add a newer version, then Choose my folder.
-- It appears in the Update list with a name such as 3.2.1-local-1. If you change more files, add the folder again and it becomes 3.2.1-local-2.
+- The Update window opens again with your copy selected, under a name such as 3.2.1-local-1. Click Try on a copy first or Update now. Until you do, the competition keeps running the version it had.
+- It stays in the Update list. If you change more files, add the folder again and it becomes 3.2.1-local-2.
 
 Your folder is only read. Passwords, uploaded files and backups in it are left out. Start from the official BCOE&M source, not from files taken out of this kit.
 

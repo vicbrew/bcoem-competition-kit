@@ -68,6 +68,8 @@ def show(m):
     widgets, row_actions = [], []
     watching = False
     busy, message = False, ""
+    adding_for = None  # competition whose Update window asked for a version to be added
+    back_to = None  # (competition, version) to reopen the Update window with, once the version is added
     events = queue.Queue()
 
     def working(title):
@@ -179,13 +181,20 @@ def show(m):
         root.after(15000, watch)
 
     def process():
-        nonlocal busy
+        nonlocal busy, adding_for, back_to
         while not events.empty():
             msg = events.get()
             if msg[0] == "idle":
                 busy = False
                 working("")
                 enable()
+                adding_for = None
+                if back_to:
+                    # Adding a version changes no competition. Carry on to the update the person came for.
+                    (name, release), back_to = back_to, None
+                    if grid.exists(name):
+                        grid.selection_set(name)
+                        root.after(1, lambda: act("update", release))
             elif msg[0] == "state":
                 if grid.exists(msg[1]):
                     grid.set(msg[1], "state", msg[2])
@@ -231,6 +240,9 @@ def show(m):
                     show_page("What to do next", helptext.next_steps(name, result.backup))
                 elif action == "add-release":
                     status.set(f"BCOE&M {result} is ready. Choose it under New competition, or under Manage, then Update.")
+                    if adding_for:
+                        status.set(f"BCOE&M {result} is ready. {adding_for} has not been updated yet. Choose how to update it.")
+                        back_to = adding_for, result
                 elif action == "refresh":
                     status.set("Ready when you are. Use made-up data while testing.")
                 elif result:
@@ -539,8 +551,8 @@ def show(m):
         root.wait_window(win)
         return sure
 
-    def update_form(name):
-        """Returns (action, options) or None."""
+    def update_form(name, prefer=None):
+        """Returns (action, options) or None. prefer is the version to select, when it was just added from here."""
         answer = None
         win, words = form("Update " + name)
         current, choices = m.Site.load(name).release, m.update_choices(name)
@@ -548,9 +560,11 @@ def show(m):
         words(f"{name} runs BCOE&M {current}.")
         words("Update to", True)
         pick = ttk.Combobox(win, values=labels, state="readonly", font=(family, 10), width=40)
-        pick.current(len(labels) - 1)
+        pick.current(choices.index(prefer) if prefer in choices else len(labels) - 1)
         pick.grid(sticky="w")
-        words("Version not listed? Add it first, then come back here." if len(choices) > 1 else
+        if prefer in choices:
+            words(f"BCOE&M {prefer} has been added. {name} still runs {current} until you choose one of the buttons below.")
+        words("Version not listed? Add it first. This window opens again when it is ready." if len(choices) > 1 else
               "No other version has been added yet. Updating to the same one collects PHP and database fixes.")
         push(win, "Add a newer version...", lambda: go("add-release")).grid(sticky="w", pady=(0, 6))
         words("Try on a copy first (recommended)", True)
@@ -661,8 +675,8 @@ def show(m):
         root.wait_window(win)
         return answer
 
-    def act(action):
-        nonlocal busy, message
+    def act(action, prefer=None):
+        nonlocal busy, message, adding_for
         if busy:
             return
         name = selection()
@@ -725,14 +739,17 @@ def show(m):
             if not options:
                 return
         if action == "update":
-            answer = update_form(name)
+            answer = update_form(name, prefer)
             if not answer:
                 return
             action, options = answer
+            if action == "add-release":
+                adding_for = name
         if action == "add-release":
             options = {}
             archive = version_form()
             if not archive:
+                adding_for = None
                 return
         if action == "rollback" and not messagebox.askokcancel("Undo last update",
                 f"Return {name} to the copy kept before its last update?\n\n"
