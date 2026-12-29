@@ -67,6 +67,7 @@ def show(m):
                         command=lambda: show_page("What happened", "\n".join(panel.lines)))
     widgets, row_actions = [], []
     watching = False
+    listed = []  # what the list shows now, so the watcher can tell when it is out of date
     busy, message = False, ""
     adding_for = None  # competition whose Update window asked for a version to be added
     back_to = None  # (competition, version) to reopen the Update window with, once the version is added
@@ -107,8 +108,13 @@ def show(m):
         for w in widgets:
             w.configure(state="disabled" if busy or (w in row_actions and not selection()) else "normal")
 
+    def listing(records):
+        return [(s.name, s.url, s.release, s.pending) for s in records]
+
     def refresh(chosen=None):
+        nonlocal listed
         records = m.sites()
+        listed = listing(records)
         if grid.get_children():
             grid.delete(*grid.get_children())
         for s in records:
@@ -166,10 +172,13 @@ def show(m):
                 events.put(("offline",))
 
     def watch():
-        """Keep the Status column current without a Refresh button."""
+        """Keep the list and its Status column current without a Refresh button."""
         def look():
             nonlocal watching
             try:
+                # A competition added, updated or deleted outside this window, such as from the command line.
+                if listing(m.sites()) != listed:
+                    events.put(("changed",))
                 if m.docker_running():
                     states(quiet=True)
             finally:
@@ -195,6 +204,9 @@ def show(m):
                     if grid.exists(name):
                         grid.selection_set(name)
                         root.after(1, lambda: act("update", release))
+            elif msg[0] == "changed":
+                if not busy:
+                    refresh(selection())
             elif msg[0] == "state":
                 if grid.exists(msg[1]):
                     grid.set(msg[1], "state", msg[2])
