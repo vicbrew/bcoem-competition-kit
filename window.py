@@ -257,6 +257,8 @@ def show(m):
                         back_to = adding_for, result
                 elif action == "refresh":
                     status.set("Ready when you are. Use made-up data while testing.")
+                elif action == "first-entry":
+                    status.set(f"The next entry in {name} will be number {result}.")
                 elif result:
                     status.set(f"{result.name} is ready at {result.url}" if "setup.php" not in page else
                                f"{result.name} is running. Finish its setup screens in your browser. They open where you left off.")
@@ -746,6 +748,15 @@ def show(m):
             except ValueError as exc:
                 messagebox.showerror("Choose another name", str(exc), parent=root)
                 return
+        if action == "first-entry":
+            number = simpledialog.askinteger("First entry number",
+                f"Entries in {name} are numbered 1, 2, 3 and so on.\nTo start somewhere else, such as 101, type the number "
+                "the next entry should get.\n\nIt must be higher than any entry already made. Existing entries keep\n"
+                "their numbers. Do this before entries open.\n\nNumber for the next entry:",
+                minvalue=1, maxvalue=999999, parent=root)
+            if not number:
+                return
+            options = {"number": number}
         if action == "put-online":
             options = online_form(name)
             if not options:
@@ -774,6 +785,7 @@ def show(m):
             working({"new": "Brewing {}", "update": "Updating {}", "try-update": "Trying an update on a copy of {}", "copy": "Copying {}",
                      "import": "Importing {}", "restore": "Restoring {}", "backup": "Backing up {}", "rollback": "Undoing the last update of {}",
                      "delete": "Deleting {}", "stop": "Stopping {}", "put-online": "Getting {} ready to upload",
+                     "first-entry": "Setting the first entry number of {}",
                      "add-release": "Adding a BCOE&M version"}.get(action, "Starting {}").format(name))
         enable()
         status.set({"delete": "Deleting the selected competition. Keep this window open.",
@@ -784,6 +796,7 @@ def show(m):
                     "import": "Importing the other server's data. Keep this window open.",
                     "update": "Backing up, brewing the new version and testing it. This can take several minutes.",
                     "rollback": "Returning to the copy kept before the update.",
+                    "first-entry": "Setting the number the next entry will get.",
                     "new":"Brewing your competition. The first one can take several minutes, so grab a beer.",
                     "restore":"Verifying the archive and restoring a new competition.",
                     "backup":"Backing up the selected competition. Keep this window open.",
@@ -800,6 +813,7 @@ def show(m):
     manage = tk.Menu(root, tearoff=0, font=(family, 11), bg="white", fg=ink, activebackground=beer.GLOW,
                      activeforeground=ink, borderwidth=1)
     for label, action in (("Stop", "stop"), ("Back up", "backup"), ("Make a copy", "copy"), (None, None),
+                          ("First entry number", "first-entry"), (None, None),
                           ("Update", "update"), ("Undo last update", "rollback"), (None, None), ("Delete", "delete")):
         if label:
             manage.add_command(label="  " + label + "    ", command=lambda action=action: act(action))
