@@ -1046,6 +1046,32 @@ def rollback(name):
     return old
 
 
+def first_entry(name, number):
+    """Make the next entry get this number, so entries can start at 101 rather than 1.
+
+    BCOE&M numbers entries with the row number of its entries table. The competition is started if needed."""
+    site = Site.load(name)
+    if not isinstance(number, int) or not 1 <= number <= 999999:
+        raise ValueError("The first entry number must be a whole number from 1 to 999999.")
+    if site.pending or not site.running():
+        site.start()
+    table = site.prefix + "brewing"
+    if table not in site.tables():
+        raise ValueError("Finish the setup screens before choosing the first entry number.")
+    highest = int(site.sql(f"SELECT IFNULL(MAX(id),0) FROM `{table}`;") or 0)
+    if number <= highest:
+        raise ValueError(f"{name} already has an entry numbered {highest}, so the next entry cannot be {number}. "
+                         f"Choose {highest + 1} or higher. Existing entries keep their numbers.")
+    site.sql(f"ALTER TABLE `{table}` AUTO_INCREMENT = {number};")
+    now = int(site.sql("SELECT AUTO_INCREMENT FROM information_schema.tables WHERE table_schema=DATABASE() "
+                       f"AND table_name='{table}';") or 0)
+    if now != number:
+        raise RuntimeError(f"The database did not accept {number}. The next entry will be number {now}.")
+    say(f"The next entry in {name} will be number {number}."
+        + (f" Existing entries keep their numbers, up to {highest}." if highest else ""))
+    return number
+
+
 # ------------------------------------------- importing an existing BCOE&M site
 
 def read_dump(source, dest):
@@ -1230,6 +1256,8 @@ def run(action, name=None, archive=None, **options):
         return try_update(name, options["release"])
     if action == "rollback":
         return rollback(name)
+    if action == "first-entry":
+        return first_entry(name, options["number"])
     if action == "check-pages":
         return testdata().check_pages(Site.load(name))
     if action == "new" and options.get("stage"):
@@ -1274,6 +1302,7 @@ def main():
     for action, text in (("new", "create an empty competition"), ("start", ""), ("stop", ""), ("status", ""),
                          ("backup", ""), ("check", "validate its Compose settings"),
                          ("rollback", "undo the last update"), ("list", ""),
+                         ("first-entry", "choose the number the next entry gets, such as 101"),
                          ("check-pages", "open every page of a test competition and report errors"),
                          ("delete", "permanently remove a competition, keeping its backup ZIPs"),
                          ("update", "move to a newer release, or refresh PHP and MariaDB"),
@@ -1292,6 +1321,8 @@ def main():
                            help={"restore": "backup ZIP. Leave it out to use the newest one you uploaded", "import": "SQL export (.sql or .sql.gz)",
                                                        "add-release": "downloaded Source code file, or a BCOE&M folder",
                                                        "add-modules": "folder containing the module files"}[action])
+        if action == "first-entry":
+            p.add_argument("number", type=int, help="number for the next entry, above any existing entry")
         if action == "go-live":
             p.add_argument("archive", metavar="domain", help="e.g. beerfest.example.com")
         if action in ("new", "update", "rebuild", "import"):

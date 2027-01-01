@@ -28,10 +28,11 @@ Double-click **Test with Docker.cmd**. It creates temporary competitions with ma
 | **New competition** | Creates an empty site, or a **test competition** already filled with made-up people, entries and results. |
 | **Import existing**, then **Import from another site** | Copies another BCOE&M server into a new competition. |
 | **Import existing**, then **Choose a backup ZIP** | Loads a backup ZIP under a new name. |
-| **Manage** | Opens the options below for the selected competition: Stop, Update, Undo last update, Make a copy and Delete. Right-clicking a competition does the same. |
+| **Manage** | Opens the options below for the selected competition: Stop, Back up, Make a copy, First entry number, Update, Undo last update and Delete. Right-clicking a competition does the same. |
 | **Make a copy** | Makes a separate copy of the selected competition, with email and payments off. |
 | **Start and open / Stop** | Data is kept when stopped. |
 | **Add a newer version** | In the **New competition** and **Update** windows. Adds a downloaded BCOE&M release, or your own changed copy. |
+| **First entry number** | Under **Manage**. Makes the next entry get the number you choose, such as 101, so entries need not start at 1. |
 | **Update** | Moves to a newer BCOE&M release, or collects PHP and MariaDB fixes on the same one. |
 | **Undo last update** | Returns to the copy kept before the last update. |
 | **Delete** | Permanently removes a competition and its earlier versions, after you type its name. Backup ZIPs are kept. |
@@ -126,6 +127,7 @@ python -B manager.py list
 python -B manager.py add-release C:\path\to\download-or-folder
 python -B manager.py update beerfest-copy --release 3.3.0
 python -B manager.py rollback beerfest-copy
+python -B manager.py first-entry beerfest-copy 101
 python -B manager.py import beerfest-copy C:\private\live.sql --uploads C:\private
 python -B manager.py --help
 ```

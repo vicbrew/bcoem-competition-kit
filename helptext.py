@@ -224,6 +224,16 @@ Returns the selected competition to the copy kept before its last update.
 
 # Take care
 Entries, accounts and payments added since the update are not in that copy. Using Undo again takes you back to the updated one."""),
+    ("First entry number", """# What it does
+Entries are numbered 1, 2, 3 and so on. First entry number, under Manage, lets the numbering start somewhere else, such as 101 or 201. Short numbers like 142 are easier for judges to write than the six-digit judging numbers.
+
+# When to use it
+Before entries open. The number must be higher than any entry already made, and existing entries keep their numbers. The competition is started if it is not running.
+
+# Take care
+- Updates, copies and backups keep the number.
+- Archiving or purging entries inside BCOE&M starts the numbering at 1 again. Set it again for the next competition.
+- To put these numbers on the bottles, choose the judging numbers that are the same as the entry numbers on BCOE&M's admin dashboard."""),
     ("Start, stop and problems", """# Start and stop
 Start and open runs the selected competition and opens it in your browser. Stop, under Manage, closes it. Your data is kept.
 
