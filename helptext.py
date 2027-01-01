@@ -60,12 +60,20 @@ This takes several minutes.
 
 $ competition restore {name} {backup}
 
-# 4. Go live on a test address
-Find your server's public IP address on your hosting provider's page. The one in the terminal's prompt is private and will not work. Change the dots to hyphens and add .sslip.io, or use your own web address if it already points to the server. Replace the example address below:
+# 4. Go live
+Find your server's public IP address on your hosting provider's page. The one in the terminal's prompt is private and will not work.
+
+If your own web address already points to the server, with an A record holding that IP address, go straight to it. Replace the example address below:
+
+$ competition go-live {name} beerfest.example.com
+
+Use the name, not the IP address. The security certificate is made for a name.
+
+Optional: to test before your own address is ready, change the dots in the IP address to hyphens and add .sslip.io:
 
 $ competition go-live {name} 203-0-113-10.sslip.io
 
-When it says the site is ready, open that address with https:// in front.
+When it says the site is ready, open the address with https:// in front. To move from the test address to your own, run go-live again with the new one.
 
 # 5. Finish
 - Enter the email password again in Admin > Preferences, with Update Password set to Yes.

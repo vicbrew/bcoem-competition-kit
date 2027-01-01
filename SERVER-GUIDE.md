@@ -58,19 +58,27 @@ competition restore NAME
 
 To use a different backup, add its file name: `competition restore NAME FILE.zip`. To list the files, run `ls -lh *.zip`.
 
-### 6. Go live on a test address
+### 6. Go live
 
-You can test without a domain. Take the server's public IP address from your hosting provider's page, change the dots to hyphens and add `.sslip.io`. For example, 203.0.113.10 becomes `203-0-113-10.sslip.io`. Do not use the address in the terminal's prompt. That one is private.
+Take the server's public IP address from your hosting provider's page. Do not use the address in the terminal's prompt. That one is private.
 
-To use your own domain instead, add an **A record**, such as test.example.com, with the server's IP address. If that name has an AAAA record, remove it unless it is this server's IPv6 address.
+To go straight to your own web address, add an **A record** for it, such as beerfest.example.com, with the server's IP address. If that name has an AAAA record, remove it unless it is this server's IPv6 address. Then run:
+
+```sh
+competition go-live NAME beerfest.example.com
+```
+
+Use the name, not the IP address. The security certificate is made for a name, so a bare IP address is refused.
+
+**Optional: a test address first.** You can test without a domain, or before your own address points to the server. Change the dots in the IP address to hyphens and add `.sslip.io`. For example, 203.0.113.10 becomes `203-0-113-10.sslip.io`.
 
 ```sh
 competition go-live NAME 203-0-113-10.sslip.io
 ```
 
-It gets the security certificate and tells you when the site is ready. Open the address with https:// in front. Try signing in, registering, adding an entry, printing labels and downloading a scoresheet.
+Either way, it gets the security certificate and tells you when the site is ready. Open the address with https:// in front. Try signing in, registering, adding an entry, printing labels and downloading a scoresheet.
 
-To change the address later, run `go-live` again with the new one.
+To change the address later, such as from the test address to your own, run `go-live` again with the new one.
 
 ### 7. Turn on email
 
